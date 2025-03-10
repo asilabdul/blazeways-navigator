@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { 
   AlertTriangle, X, User, Phone, Users, 
@@ -12,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 
-import { type Coordinates } from '@/utils/mapService';
+import { type Coordinates } from '@/utils/mapboxService';
 import { fireDataService } from '@/utils/fireDataService';
 
 type EmergencyPanelProps = {

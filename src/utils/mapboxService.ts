@@ -20,6 +20,15 @@ export type MapMarker = {
   };
 };
 
+export type FireZoneOptions = {
+  id: string;
+  coordinates: Coordinates;
+  radiusInMeters: number;
+  color?: string;
+  borderColor?: string;
+  borderWidth?: number;
+};
+
 class MapboxService {
   private map: mapboxgl.Map | null = null;
   private markers: { [id: string]: mapboxgl.Marker } = {};
@@ -147,6 +156,11 @@ class MapboxService {
   addMarker(marker: MapMarker): void {
     if (!this.map) return;
 
+    // Remove existing marker with the same ID if it exists
+    if (this.markers[marker.id]) {
+      this.markers[marker.id].remove();
+    }
+
     const element = document.createElement('div');
     element.className = `marker marker-${marker.type}`;
     
@@ -201,37 +215,61 @@ class MapboxService {
   /**
    * Add a fire zone to the map
    */
-  addFireZone(id: string, coordinates: Coordinates, radius: number): void {
+  addFireZone(options: FireZoneOptions): void {
     if (!this.map || !this.isInitialized) return;
 
-    // Check if the source already exists
-    if (!this.map.getSource(`fire-${id}`)) {
-      this.map.addSource(`fire-${id}`, {
-        type: 'geojson',
-        data: {
-          type: 'Feature',
-          geometry: {
-            type: 'Point',
-            coordinates: [coordinates.lng, coordinates.lat]
-          },
-          properties: {}
-        }
-      });
-    }
+    const {
+      id,
+      coordinates,
+      radiusInMeters,
+      color = 'rgba(255, 65, 54, 0.4)',
+      borderColor = 'rgba(255, 65, 54, 0.8)',
+      borderWidth = 2
+    } = options;
 
-    // Check if the layer already exists
-    if (!this.map.getLayer(`fire-${id}`)) {
-      this.map.addLayer({
-        id: `fire-${id}`,
-        type: 'circle',
-        source: `fire-${id}`,
-        paint: {
-          'circle-radius': radius,
-          'circle-color': 'rgba(255, 65, 54, 0.4)',
-          'circle-stroke-width': 2,
-          'circle-stroke-color': 'rgba(255, 65, 54, 0.8)'
-        }
-      });
+    // Check if the source already exists and remove it
+    this.removeLayer(id);
+
+    // Add the source
+    this.map.addSource(id, {
+      type: 'geojson',
+      data: {
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [coordinates.lng, coordinates.lat]
+        },
+        properties: {}
+      }
+    });
+
+    // Add the layer
+    this.map.addLayer({
+      id: id,
+      type: 'circle',
+      source: id,
+      paint: {
+        'circle-radius': radiusInMeters / 5, // Scale down for visual purposes
+        'circle-color': color,
+        'circle-stroke-width': borderWidth,
+        'circle-stroke-color': borderColor,
+        'circle-opacity': 0.6
+      }
+    });
+  }
+
+  /**
+   * Remove a layer and its source from the map
+   */
+  removeLayer(id: string): void {
+    if (!this.map) return;
+    
+    if (this.map.getLayer(id)) {
+      this.map.removeLayer(id);
+    }
+    
+    if (this.map.getSource(id)) {
+      this.map.removeSource(id);
     }
   }
 

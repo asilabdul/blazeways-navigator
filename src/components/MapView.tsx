@@ -69,6 +69,13 @@ const MapView = () => {
     };
   }, [hasMapboxToken]);
 
+  useEffect(() => {
+    // Update fire visualizations when timeframe changes
+    if (mapLoaded && activeFires.length > 0) {
+      updateFireVisualizations();
+    }
+  }, [selectedTimeframe, mapLoaded, activeFires]);
+
   const initializeMap = async () => {
     try {
       if (mapRef.current) {
@@ -116,26 +123,7 @@ const MapView = () => {
       setActiveFires(fires);
       console.log('Loaded fire data:', fires);
       
-      // Add fire zones to map
-      fires.forEach((fire, index) => {
-        // Add a marker for the fire
-        mapboxService.addMarker({
-          id: `fire-${index}`,
-          type: 'fire',
-          coordinates: fire.coordinates,
-          popup: {
-            title: `Wildfire ${index + 1}`,
-            content: `Severity: ${fire.severity}, Size: ${fire.size}`
-          }
-        });
-        
-        // Add a fire zone visualization
-        mapboxService.addFireZone(
-          `zone-${index}`, 
-          fire.coordinates, 
-          fire.size * 100 // Scale the fire size for visualization
-        );
-      });
+      updateFireVisualizations();
       
       // Add evacuation centers as shelter markers
       const shelters = [
@@ -173,6 +161,62 @@ const MapView = () => {
       console.error('Error loading fire data:', error);
       toast.error('Failed to load fire information');
     }
+  };
+
+  const updateFireVisualizations = () => {
+    // Clear existing fire visualizations
+    activeFires.forEach((fire, index) => {
+      mapboxService.removeLayer(`fire-zone-${fire.id}`);
+      mapboxService.removeLayer(`fire-spread-${fire.id}`);
+      mapboxService.removeLayer(`fire-affected-${fire.id}`);
+    });
+    
+    // Add fire markers and visualizations with updated timeframe predictions
+    activeFires.forEach((fire, index) => {
+      // Add a marker for the fire
+      mapboxService.addMarker({
+        id: `fire-${index}`,
+        type: 'fire',
+        coordinates: fire.coordinates,
+        popup: {
+          title: `${fire.name} (${fire.severity})`,
+          content: `Size: ${fire.size}km² | Status: ${fire.status} | Spreading at ${fire.spreadRate}m/hr`
+        }
+      });
+      
+      // Get predicted spread based on timeframe
+      const prediction = fireDataService.getPredictedSpread(fire.id, selectedTimeframe);
+      
+      // Add fire core zone (already burning)
+      mapboxService.addFireZone({
+        id: `fire-zone-${fire.id}`,
+        coordinates: fire.coordinates,
+        radiusInMeters: fire.size * 250, // Convert to approx radius in meters
+        color: 'rgba(255, 25, 25, 0.8)',
+        borderColor: 'rgba(255, 25, 25, 1)',
+        borderWidth: 2
+      });
+      
+      // Add fire spread zone (where fire is actively spreading)
+      mapboxService.addFireZone({
+        id: `fire-spread-${fire.id}`,
+        coordinates: fire.coordinates,
+        radiusInMeters: prediction.spreadRadius,
+        color: 'rgba(255, 125, 25, 0.5)',
+        borderColor: 'rgba(255, 125, 25, 0.8)',
+        borderWidth: 1
+      });
+      
+      // Add affected zone (smoke, heat, potential danger)
+      mapboxService.addFireZone({
+        id: `fire-affected-${fire.id}`,
+        coordinates: fire.coordinates,
+        radiusInMeters: prediction.affectedRadius,
+        color: 'rgba(255, 200, 25, 0.3)',
+        borderColor: 'rgba(255, 200, 25, 0.5)',
+        borderWidth: 1
+      });
+    });
   };
 
   const handleTimeframeChange = (value: string) => {
@@ -317,6 +361,34 @@ const MapView = () => {
           userLocation={userLocation || defaultLocation}
           onClose={() => setShowSafeRoutes(false)}
         />
+      )}
+      
+      {/* Fire Legend */}
+      {mapLoaded && (
+        <div className="absolute top-4 left-4 bg-white/80 backdrop-blur-sm p-3 rounded-lg shadow-md">
+          <h3 className="text-sm font-medium mb-2 flex items-center gap-1">
+            <Flame className="h-4 w-4 text-red-500" />
+            <span>Fire Legend</span>
+          </h3>
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-red-600"></div>
+              <span>Active Fire</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-orange-500"></div>
+              <span>Spreading Area</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-yellow-400/70"></div>
+              <span>Affected Zone</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-green-500"></div>
+              <span>Evacuation Centers</span>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
