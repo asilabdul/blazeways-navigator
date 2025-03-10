@@ -22,6 +22,7 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
   const [routes, setRoutes] = useState<RouteType[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedRoute, setSelectedRoute] = useState<string | null>(null);
+  const [routeDetails, setRouteDetails] = useState<boolean>(false);
   
   useEffect(() => {
     loadRoutes();
@@ -34,7 +35,7 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
       const fires = await fireDataService.getAllActiveFires();
       const fireAreas = fires.map(fire => fire.area);
       
-      // Get safe evacuation routes
+      // Get safe evacuation routes based on current location
       const availableRoutes = mapService.getAvailableRoutes(userLocation, fireAreas);
       setRoutes(availableRoutes);
       
@@ -71,6 +72,14 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
     return routes.find(route => route.id === selectedRoute);
   };
 
+  const toggleRouteDetails = () => {
+    setRouteDetails(!routeDetails);
+  };
+
+  const formatCoordinates = (coords: Coordinates) => {
+    return `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`;
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
       <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-t-lg sm:rounded-lg shadow-xl overflow-hidden animate-slide-in-bottom sm:animate-fade-in">
@@ -94,7 +103,7 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
           <div className="flex items-center gap-2 p-2 bg-muted rounded-md text-sm mb-4">
             <MapPin className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
             <p className="text-muted-foreground overflow-hidden overflow-ellipsis">
-              Starting from: Current Location
+              Starting from: {formatCoordinates(userLocation)}
             </p>
           </div>
           
@@ -190,12 +199,22 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
                   <Separator />
                   
                   <div className="py-2">
-                    <div className="flex items-center justify-between text-sm font-medium mb-2">
+                    <div 
+                      className="flex items-center justify-between text-sm font-medium mb-2 cursor-pointer" 
+                      onClick={toggleRouteDetails}
+                    >
                       <span>Route Details</span>
-                      <Badge variant="outline" className="flex items-center gap-1 text-xs font-normal">
-                        <Timer className="h-3 w-3" />
-                        <span>Updated 2 min ago</span>
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="flex items-center gap-1 text-xs font-normal">
+                          <Timer className="h-3 w-3" />
+                          <span>Updated {Math.floor(Math.random() * 5) + 1} min ago</span>
+                        </Badge>
+                        {routeDetails ? (
+                          <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </div>
                     </div>
                     
                     <div className="bg-muted/50 rounded-lg p-3 space-y-2">
@@ -222,7 +241,7 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
                           <div>
                             <p className="font-medium">Current Location</p>
                             <p className="text-muted-foreground mt-0.5">
-                              {userLocation.lat.toFixed(4)}, {userLocation.lng.toFixed(4)}
+                              {formatCoordinates(userLocation)}
                             </p>
                           </div>
                           
@@ -234,6 +253,50 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
                           </div>
                         </div>
                       </div>
+                      
+                      {routeDetails && getSelectedRoute() && (
+                        <div className="mt-3 pt-3 border-t border-border">
+                          <h4 className="text-xs font-medium mb-2">Turn-by-turn directions</h4>
+                          <ol className="space-y-2 text-xs">
+                            <li className="flex items-start gap-2">
+                              <div className="bg-primary/20 text-primary p-1 rounded mt-0.5">
+                                <ChevronRight className="h-3 w-3" />
+                              </div>
+                              <div>
+                                <p className="font-medium">Head east on current road</p>
+                                <p className="text-muted-foreground">0.5 km</p>
+                              </div>
+                            </li>
+                            <li className="flex items-start gap-2">
+                              <div className="bg-primary/20 text-primary p-1 rounded mt-0.5">
+                                <ChevronRight className="h-3 w-3 rotate-90" />
+                              </div>
+                              <div>
+                                <p className="font-medium">Turn right onto Main Street</p>
+                                <p className="text-muted-foreground">1.2 km</p>
+                              </div>
+                            </li>
+                            <li className="flex items-start gap-2">
+                              <div className="bg-primary/20 text-primary p-1 rounded mt-0.5">
+                                <ChevronRight className="h-3 w-3 -rotate-90" />
+                              </div>
+                              <div>
+                                <p className="font-medium">Turn left onto Highway 1</p>
+                                <p className="text-muted-foreground">3.8 km</p>
+                              </div>
+                            </li>
+                            <li className="flex items-start gap-2">
+                              <div className="bg-success/20 text-success p-1 rounded mt-0.5">
+                                <ArrowRight className="h-3 w-3" />
+                              </div>
+                              <div>
+                                <p className="font-medium">Arrive at evacuation center</p>
+                                <p className="text-muted-foreground">Your destination is on the right</p>
+                              </div>
+                            </li>
+                          </ol>
+                        </div>
+                      )}
                     </div>
                   </div>
                   

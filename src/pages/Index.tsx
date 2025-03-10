@@ -11,12 +11,10 @@ import EmergencyPanel from '@/components/EmergencyPanel';
 const Index = () => {
   const [showSafeRoutes, setShowSafeRoutes] = useState(false);
   const [showEmergency, setShowEmergency] = useState(false);
-  
-  // Default location for testing
-  const defaultLocation = {
+  const [userLocation, setUserLocation] = useState({
     lat: 34.052235,
     lng: -118.243683
-  };
+  });
   
   useEffect(() => {
     // Display a welcome toast with basic info when the app first loads
@@ -25,6 +23,21 @@ const Index = () => {
       {
         description: "Stay safe with real-time wildfire tracking and evacuation routes",
         duration: 5000,
+      }
+    );
+    
+    // Try to get the user's actual location
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude
+        });
+        console.log("Got user location:", position.coords.latitude, position.coords.longitude);
+      },
+      (error) => {
+        console.error('Error getting location:', error);
+        toast.error('Could not access your location. Using default location.');
       }
     );
   }, []);
@@ -56,14 +69,14 @@ const Index = () => {
       
       {showSafeRoutes && (
         <SafeRoutes
-          userLocation={defaultLocation}
+          userLocation={userLocation}
           onClose={() => setShowSafeRoutes(false)}
         />
       )}
       
       {showEmergency && (
         <EmergencyPanel
-          userLocation={defaultLocation}
+          userLocation={userLocation}
           onClose={() => setShowEmergency(false)}
         />
       )}

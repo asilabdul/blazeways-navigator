@@ -30,71 +30,13 @@ class MapService {
   private isLoaded: boolean = false;
   private mapElement: HTMLElement | null = null;
   
-  // Mock data for demonstration
-  private mockSafeRoutes: Route[] = [
-    {
-      id: 'route-1',
-      name: 'Evacuation Route A',
-      description: 'Primary evacuation route heading east',
-      distance: '8.7 miles',
-      duration: '15 mins',
-      isSafe: true,
-      coordinates: [
-        { lat: 34.05, lng: -118.25 },
-        { lat: 34.06, lng: -118.20 },
-        { lat: 34.07, lng: -118.15 },
-      ],
-    },
-    {
-      id: 'route-2',
-      name: 'Evacuation Route B',
-      description: 'Secondary route through northern valleys',
-      distance: '12.3 miles',
-      duration: '22 mins',
-      isSafe: true,
-      coordinates: [
-        { lat: 34.05, lng: -118.25 },
-        { lat: 34.08, lng: -118.23 },
-        { lat: 34.10, lng: -118.18 },
-      ],
-    },
-    {
-      id: 'route-3',
-      name: 'Emergency Route C',
-      description: 'Limited access route for emergency situations',
-      distance: '6.1 miles',
-      duration: '14 mins',
-      isSafe: false,
-      coordinates: [
-        { lat: 34.05, lng: -118.25 },
-        { lat: 34.04, lng: -118.20 },
-        { lat: 34.02, lng: -118.17 },
-      ],
-    },
-  ];
-  
-  private mockLocations: MapLocation[] = [
-    {
-      id: 'shelter-1',
-      name: 'Community Evacuation Center',
-      type: 'shelter',
-      coordinates: { lat: 34.07, lng: -118.15 },
-      details: {
-        capacity: 500,
-        currentOccupancy: 123,
-        amenities: ['Food', 'Water', 'Medical Aid'],
-      }
-    },
-    {
-      id: 'hospital-1',
-      name: 'St. Mary\'s Hospital',
-      type: 'hospital',
-      coordinates: { lat: 34.10, lng: -118.18 },
-      details: {
-        beds: 350,
-        emergencyRoom: true,
-      }
-    },
+  // Mock evacuation shelters for demo
+  private mockEvacuationShelters: Coordinates[] = [
+    { lat: 34.07, lng: -118.15 }, // East
+    { lat: 34.10, lng: -118.12 }, // Northeast
+    { lat: 34.02, lng: -118.20 }, // Southeast
+    { lat: 34.00, lng: -118.30 }, // South
+    { lat: 34.10, lng: -118.40 }  // Northwest
   ];
 
   constructor() {
@@ -123,22 +65,117 @@ class MapService {
   getAvailableRoutes(from: Coordinates, avoidAreas?: Coordinates[][]): Route[] {
     // In a real implementation, this would call the Google Maps Directions API
     // with actual routing calculations that avoid the fire areas
-    
-    // For now, return the mock routes
     console.log('Getting routes from', from, 'avoiding', avoidAreas);
-    return this.mockSafeRoutes;
+    
+    // Find the three closest shelters for this location
+    const shelters = this.findClosestShelters(from, 3);
+    
+    // Generate routes to each shelter
+    const routes: Route[] = shelters.map((shelter, index) => {
+      const distance = this.calculateDistanceBetween(from, shelter);
+      const distanceKm = (distance / 1000).toFixed(1);
+      const duration = this.estimateDrivingTime(distance);
+      
+      // For the demo, we'll mark the first route as most safe, 
+      // the second as safe, and the third as potentially risky
+      const safety = index === 0 ? 'Primary' : index === 1 ? 'Secondary' : 'Emergency';
+      const isSafe = index < 2;
+      
+      // Generate waypoints between origin and destination
+      const waypoints = this.generateWaypoints(from, shelter, 3);
+      
+      return {
+        id: `route-${index + 1}`,
+        name: `${safety} Evacuation Route ${String.fromCharCode(65 + index)}`,
+        description: index === 0 
+          ? 'Recommended safe path with emergency services coverage'
+          : index === 1
+            ? 'Alternative route through low-congestion roads'
+            : 'Limited access route, potential risks ahead',
+        distance: `${distanceKm} km`,
+        duration: `${duration} mins`,
+        isSafe,
+        coordinates: [from, ...waypoints, shelter]
+      };
+    });
+    
+    return routes;
+  }
+
+  private findClosestShelters(location: Coordinates, count: number): Coordinates[] {
+    // Sort shelters by distance to the location
+    return [...this.mockEvacuationShelters]
+      .sort((a, b) => {
+        const distA = this.calculateDistanceBetween(location, a);
+        const distB = this.calculateDistanceBetween(location, b);
+        return distA - distB;
+      })
+      .slice(0, count); // Take the closest 'count' shelters
+  }
+
+  private generateWaypoints(
+    start: Coordinates, 
+    end: Coordinates, 
+    count: number
+  ): Coordinates[] {
+    const waypoints: Coordinates[] = [];
+    
+    // For each waypoint
+    for (let i = 1; i <= count; i++) {
+      // Calculate a position along the route with some random deviation
+      const fraction = i / (count + 1);
+      const lat = start.lat + (end.lat - start.lat) * fraction;
+      const lng = start.lng + (end.lng - start.lng) * fraction;
+      
+      // Add some random variation to make the route look more realistic
+      const latJitter = (Math.random() - 0.5) * 0.01;
+      const lngJitter = (Math.random() - 0.5) * 0.01;
+      
+      waypoints.push({
+        lat: lat + latJitter,
+        lng: lng + lngJitter
+      });
+    }
+    
+    return waypoints;
+  }
+
+  private estimateDrivingTime(distanceMeters: number): number {
+    // Rough estimate: assume 50 km/h average speed (in emergency conditions)
+    // Convert to minutes and round
+    return Math.round((distanceMeters / 1000 / 50) * 60);
   }
 
   getNearbyLocations(coordinates: Coordinates, type?: string): MapLocation[] {
-    // In a real implementation, this would search for nearby locations
-    // of the specified type using the Google Maps Places API
+    // Mock implementation returning basic locations
+    const mockLocations: MapLocation[] = [
+      {
+        id: 'shelter-1',
+        name: 'Community Evacuation Center',
+        type: 'shelter',
+        coordinates: { lat: 34.07, lng: -118.15 },
+        details: {
+          capacity: 500,
+          currentOccupancy: 123,
+          amenities: ['Food', 'Water', 'Medical Aid'],
+        }
+      },
+      {
+        id: 'hospital-1',
+        name: 'St. Mary\'s Hospital',
+        type: 'hospital',
+        coordinates: { lat: 34.10, lng: -118.18 },
+        details: {
+          beds: 350,
+          emergencyRoom: true,
+        }
+      },
+    ];
     
-    // For now, return the mock locations
-    console.log('Getting locations near', coordinates, 'of type', type);
     if (type) {
-      return this.mockLocations.filter(loc => loc.type === type);
+      return mockLocations.filter(loc => loc.type === type);
     }
-    return this.mockLocations;
+    return mockLocations;
   }
 
   // Add your current location as a user point
