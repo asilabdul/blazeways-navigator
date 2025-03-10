@@ -3,14 +3,14 @@ import { useState, useEffect } from 'react';
 import { 
   X, Navigation, MapPin, AlertTriangle, 
   Clock, ArrowRight, ChevronRight, Timer, Car, 
-  Route, ChevronDown, ChevronUp
+  MapIcon, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
-import { mapService, type Coordinates, type Route } from '@/utils/mapService';
+import { mapService, type Coordinates, type Route as RouteType } from '@/utils/mapService';
 import { fireDataService } from '@/utils/fireDataService';
 
 type SafeRoutesProps = {
@@ -19,7 +19,7 @@ type SafeRoutesProps = {
 };
 
 const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
-  const [routes, setRoutes] = useState<Route[]>([]);
+  const [routes, setRoutes] = useState<RouteType[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedRoute, setSelectedRoute] = useState<string | null>(null);
   
@@ -145,7 +145,7 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
                             : 'bg-warning/20 text-warning'
                           }
                         `}>
-                          <Route className="h-4 w-4" />
+                          <MapIcon className="h-4 w-4" />
                         </div>
                         <div>
                           <h3 className="font-medium text-sm">{route.name}</h3>

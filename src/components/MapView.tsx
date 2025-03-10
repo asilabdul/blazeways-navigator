@@ -1,19 +1,19 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { 
-  MapPin, Layers, Compass, AlertTriangle, 
-  Navigation, Home, LocateFixed, Flame, Shield 
+  Layers, Compass, AlertTriangle, 
+  Navigation, LocateFixed, Flame, Shield 
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Slider } from "@/components/ui/slider";
-import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
+import 'mapbox-gl/dist/mapbox-gl.css';
 
-import { mapService, type Coordinates } from '@/utils/mapService';
+import { mapboxService, type Coordinates } from '@/utils/mapboxService';
 import { fireDataService, type FireData } from '@/utils/fireDataService';
 import EmergencyPanel from './EmergencyPanel';
 import SafeRoutes from './SafeRoutes';
+import MapboxTokenInput from './MapboxTokenInput';
 
 const timeframeOptions = [
   { value: 'current', label: 'Current' },
@@ -31,6 +31,7 @@ const MapView = () => {
   const [activeFires, setActiveFires] = useState<FireData[]>([]);
   const [isEmergencyMode, setIsEmergencyMode] = useState(false);
   const [showSafeRoutes, setShowSafeRoutes] = useState(false);
+  const [hasMapboxToken, setHasMapboxToken] = useState(!!mapboxService.getToken());
   
   // Mock initial coordinates for demo
   const defaultLocation: Coordinates = {
@@ -38,9 +39,9 @@ const MapView = () => {
     lng: -118.243683
   };
 
+  // Initialize map when component mounts or token changes
   useEffect(() => {
-    // Initialize map
-    if (mapRef.current) {
+    if (mapRef.current && hasMapboxToken) {
       initializeMap();
       loadFireData();
     }
@@ -61,18 +62,46 @@ const MapView = () => {
         setUserLocation(defaultLocation);
       }
     );
-  }, []);
+
+    // Cleanup
+    return () => {
+      mapboxService.cleanup();
+    };
+  }, [hasMapboxToken]);
 
   const initializeMap = async () => {
     try {
-      // In a real implementation, we would include the Google Maps library and API key
-      // For now, we'll simulate the map initialization
       if (mapRef.current) {
-        // Mock map initialization
-        const success = await mapService.initializeMap(mapRef.current);
+        const success = await mapboxService.initializeMap(mapRef.current);
+        
         if (success) {
           setMapLoaded(true);
           toast.success('Map loaded successfully');
+          
+          // Add user marker
+          if (userLocation) {
+            mapboxService.addMarker({
+              id: 'user-location',
+              type: 'user',
+              coordinates: userLocation,
+              popup: {
+                title: 'Your Location',
+                content: 'You are here'
+              }
+            });
+          } else {
+            mapboxService.addMarker({
+              id: 'default-location',
+              type: 'user',
+              coordinates: defaultLocation,
+              popup: {
+                title: 'Your Location',
+                content: 'Default location (Los Angeles)'
+              }
+            });
+          }
+        } else {
+          toast.error('Failed to load map. Please check your token.');
         }
       }
     } catch (error) {
@@ -86,6 +115,46 @@ const MapView = () => {
       const fires = await fireDataService.getAllActiveFires();
       setActiveFires(fires);
       console.log('Loaded fire data:', fires);
+      
+      // Add fire zones to map
+      fires.forEach((fire, index) => {
+        // Add a marker for the fire
+        mapboxService.addMarker({
+          id: `fire-${index}`,
+          type: 'fire',
+          coordinates: fire.coordinates,
+          popup: {
+            title: `Wildfire ${index + 1}`,
+            content: `Severity: ${fire.severity}, Size: ${fire.size}`
+          }
+        });
+        
+        // Add a fire zone visualization
+        mapboxService.addFireZone(
+          `zone-${index}`, 
+          fire.coordinates, 
+          fire.size * 100 // Scale the fire size for visualization
+        );
+      });
+      
+      // Add evacuation centers as shelter markers
+      const shelters = [
+        { id: 'shelter-1', name: 'Community Evacuation Center', coordinates: { lat: 34.07, lng: -118.15 } },
+        { id: 'shelter-2', name: 'High School Shelter', coordinates: { lat: 34.10, lng: -118.12 } },
+        { id: 'shelter-3', name: 'Red Cross Relief Center', coordinates: { lat: 34.02, lng: -118.20 } }
+      ];
+      
+      shelters.forEach(shelter => {
+        mapboxService.addMarker({
+          id: shelter.id,
+          type: 'shelter',
+          coordinates: shelter.coordinates,
+          popup: {
+            title: shelter.name,
+            content: 'Emergency shelter with food, water and medical supplies'
+          }
+        });
+      });
       
       // Check if user is in a fire zone
       if (userLocation) {
@@ -112,8 +181,11 @@ const MapView = () => {
   };
 
   const handleLocateMe = () => {
-    // In a real app, this would center the map on the user's location
-    toast.info('Centering map on your location');
+    if (userLocation) {
+      mapboxService.setCenter(userLocation);
+      mapboxService.setZoom(14);
+      toast.info('Centering map on your location');
+    }
   };
 
   const handleEmergencyRequest = () => {
@@ -128,69 +200,64 @@ const MapView = () => {
     toast.info('Showing evacuation routes');
   };
 
+  const handleTokenSet = () => {
+    setHasMapboxToken(true);
+  };
+
   return (
     <div className="relative w-full h-[calc(100vh-4rem)] bg-muted/30">
+      {/* MapBox Token Input */}
+      {!hasMapboxToken && <MapboxTokenInput onTokenSet={handleTokenSet} />}
+      
       {/* Map Container */}
       <div 
         ref={mapRef} 
         className="absolute inset-0 bg-gradient-to-br from-gray-100 to-blue-50 dark:from-gray-900 dark:to-blue-950 overflow-hidden"
       >
-        {/* Mock map display since we can't actually load Google Maps */}
-        <div className="absolute inset-0 opacity-30 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0zNiAxOGMwLTkuOTQtOC4wNi0xOC0xOC0xOFYwYzkuOTQgMCAxOCA4LjA2IDE4IDE4aDYuMDNjLS4wMy05LjkzLTguMDktMTgtMTgtMThWMGM5LjkxIDAgMTggOC4wOSAxOCAxOCIgZmlsbD0iIzQ0NCIvPjwvZz48L3N2Zz4=')]"></div>
-        
-        {/* Mock fire areas */}
-        <div className="absolute top-1/3 left-1/4 w-64 h-40 fire-area rounded-full transform -translate-x-1/2 -translate-y-1/2 animate-pulse-opacity">
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Flame className="w-8 h-8 text-fire" />
+        {/* Fallback UI if map not loaded */}
+        {!mapLoaded && hasMapboxToken && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <div className="animate-spin h-12 w-12 border-4 border-primary border-t-transparent rounded-full mb-4"></div>
+            <p className="text-lg font-medium">Loading map...</p>
           </div>
-        </div>
-        
-        <div className="absolute top-2/3 right-1/3 w-48 h-36 fire-area rounded-full transform -translate-x-1/2 -translate-y-1/2 animate-pulse-opacity" style={{ animationDelay: '0.5s' }}>
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Flame className="w-6 h-6 text-fire" />
-          </div>
-        </div>
-        
-        {/* Mock evacuation centers */}
-        <div className="absolute top-1/4 right-1/4 safe-area w-16 h-16 rounded-full flex items-center justify-center">
-          <Shield className="w-8 h-8 text-safe" />
-        </div>
-        
-        <div className="absolute bottom-1/4 left-1/3 safe-area w-16 h-16 rounded-full flex items-center justify-center">
-          <Shield className="w-8 h-8 text-safe" />
-        </div>
-        
-        {/* Mock user location */}
-        <div className="absolute top-1/2 left-1/2 w-8 h-8 bg-primary rounded-full border-4 border-white shadow-lg transform -translate-x-1/2 -translate-y-1/2 z-10 pulse-animation">
-          <span className="sr-only">Your location</span>
-        </div>
+        )}
       </div>
       
       {/* Map Controls */}
-      <div className="absolute top-4 right-4 flex flex-col gap-2">
-        <Button 
-          variant="outline" 
-          size="icon" 
-          className="map-controls hover-lift"
-          onClick={handleLocateMe}
-        >
-          <LocateFixed className="h-5 w-5" />
-          <span className="sr-only">Locate Me</span>
-        </Button>
-        
-        <Button variant="outline" size="icon" className="map-controls hover-lift">
-          <Layers className="h-5 w-5" />
-          <span className="sr-only">Layers</span>
-        </Button>
-        
-        <Button variant="outline" size="icon" className="map-controls hover-lift">
-          <Compass className="h-5 w-5" />
-          <span className="sr-only">Compass</span>
-        </Button>
-      </div>
+      {mapLoaded && (
+        <div className="absolute top-4 right-4 flex flex-col gap-2">
+          <Button 
+            variant="outline" 
+            size="icon" 
+            className="map-controls hover-lift bg-white/80 backdrop-blur-sm hover:bg-white"
+            onClick={handleLocateMe}
+          >
+            <LocateFixed className="h-5 w-5" />
+            <span className="sr-only">Locate Me</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            size="icon" 
+            className="map-controls hover-lift bg-white/80 backdrop-blur-sm hover:bg-white"
+          >
+            <Layers className="h-5 w-5" />
+            <span className="sr-only">Layers</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            size="icon" 
+            className="map-controls hover-lift bg-white/80 backdrop-blur-sm hover:bg-white"
+          >
+            <Compass className="h-5 w-5" />
+            <span className="sr-only">Compass</span>
+          </Button>
+        </div>
+      )}
       
       {/* Time Prediction Slider */}
-      <div className="absolute bottom-32 left-1/2 transform -translate-x-1/2 glass-panel py-3 px-4 w-11/12 max-w-md">
+      <div className="absolute bottom-32 left-1/2 transform -translate-x-1/2 glass-panel py-3 px-4 w-11/12 max-w-md bg-white/80 backdrop-blur-md rounded-lg shadow-lg">
         <div className="mb-2 flex justify-between items-center">
           <h3 className="text-sm font-medium">Fire Spread Prediction</h3>
           <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
@@ -228,7 +295,7 @@ const MapView = () => {
         
         <Button 
           variant="outline" 
-          className="flex-1 border-safe text-safe hover:text-safe-foreground hover:bg-safe gap-2 hover-lift"
+          className="flex-1 border-safe text-safe hover:text-safe-foreground hover:bg-safe gap-2 hover-lift bg-white/80 backdrop-blur-sm"
           onClick={handleViewSafeRoutes}
         >
           <Navigation className="h-4 w-4" />
