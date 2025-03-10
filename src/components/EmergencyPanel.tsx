@@ -1,8 +1,9 @@
 
 import { useState } from 'react';
 import { 
-  AlertTriangle, X, User, Phone, Users, Wheelchair,
-  MessageSquare, Send, MapPin, CheckCircle2
+  AlertTriangle, X, User, Phone, Users, 
+  MessageSquare, Send, MapPin, CheckCircle2,
+  Accessibility
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -161,7 +162,7 @@ const EmergencyPanel = ({ userLocation, onClose }: EmergencyPanelProps) => {
               
               <div className="flex items-center justify-between space-x-2">
                 <Label htmlFor="needs-assistance" className="text-sm font-medium flex items-center gap-2">
-                  <Wheelchair className="h-4 w-4 text-muted-foreground" />
+                  <Accessibility className="h-4 w-4 text-muted-foreground" />
                   Needs Medical/Mobility Assistance
                 </Label>
                 <Switch
