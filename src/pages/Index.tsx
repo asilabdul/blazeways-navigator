@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import MapView from '@/components/MapView';
 import { toast } from "sonner";
@@ -15,36 +16,43 @@ const Index = () => {
     lat: 34.052235,
     lng: -118.243683
   });
+  const [username, setUsername] = useState<string>('User');
+  const navigate = useNavigate();
   
   useEffect(() => {
+    // Get user data from localStorage
+    const storedUsername = localStorage.getItem('blazeways_username');
+    const storedLocation = localStorage.getItem('blazeways_location');
+    
+    // If user data is not set, redirect to start page
+    if (!storedUsername || !storedLocation) {
+      navigate('/start');
+      return;
+    }
+    
+    setUsername(storedUsername);
+    
+    try {
+      const parsedLocation = JSON.parse(storedLocation);
+      setUserLocation(parsedLocation);
+      console.log("Using saved location:", parsedLocation);
+    } catch (error) {
+      console.error('Error parsing saved location:', error);
+    }
+    
     // Display a welcome toast with basic info when the app first loads
     toast.info(
-      "Welcome to BlazeWays",
+      `Welcome, ${storedUsername}`,
       {
         description: "Stay safe with real-time wildfire tracking and evacuation routes",
         duration: 5000,
       }
     );
-    
-    // Try to get the user's actual location
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setUserLocation({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        });
-        console.log("Got user location:", position.coords.latitude, position.coords.longitude);
-      },
-      (error) => {
-        console.error('Error getting location:', error);
-        toast.error('Could not access your location. Using default location.');
-      }
-    );
-  }, []);
+  }, [navigate]);
 
   return (
     <Layout>
-      <MapView />
+      <MapView initialUserLocation={userLocation} username={username} />
       
       {/* Quick access testing buttons - only for proof of concept */}
       <div className="fixed bottom-4 right-4 z-10 flex flex-col gap-2">

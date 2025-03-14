@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { 
   Layers, Compass, AlertTriangle, 
-  Navigation, LocateFixed, Flame, Shield 
+  Navigation, LocateFixed, Flame, Shield, MapPin, Hospital 
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import 'mapbox-gl/dist/mapbox-gl.css';
 
-import { mapboxService, type Coordinates } from '@/utils/mapboxService';
+import { mapboxService, type Coordinates, type MapMarker } from '@/utils/mapboxService';
 import { fireDataService, type FireData } from '@/utils/fireDataService';
 import EmergencyPanel from './EmergencyPanel';
 import SafeRoutes from './SafeRoutes';
@@ -22,7 +22,12 @@ const timeframeOptions = [
   { value: '24h', label: '24 Hours' },
 ];
 
-const MapView = () => {
+interface MapViewProps {
+  initialUserLocation?: Coordinates;
+  username?: string;
+}
+
+const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
   const mapRef = useRef<HTMLDivElement>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
@@ -31,6 +36,9 @@ const MapView = () => {
   const [isEmergencyMode, setIsEmergencyMode] = useState(false);
   const [showSafeRoutes, setShowSafeRoutes] = useState(false);
   const [hasMapboxToken, setHasMapboxToken] = useState(!!mapboxService.getToken());
+  const [shelters, setShelters] = useState<MapMarker[]>([]);
+  const [hospitals, setHospitals] = useState<MapMarker[]>([]);
+  const [safeZones, setSafeZones] = useState<MapMarker[]>([]);
   
   const defaultLocation: Coordinates = {
     lat: 34.052235,
@@ -38,31 +46,45 @@ const MapView = () => {
   };
 
   useEffect(() => {
-    if (mapRef.current && hasMapboxToken) {
+    if (initialUserLocation) {
+      setUserLocation(initialUserLocation);
+    }
+  }, [initialUserLocation]);
+
+  useEffect(() => {
+    if (mapRef.current && hasMapboxToken && userLocation) {
       initializeMap();
-      loadFireData();
     }
     
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const userCoords = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        };
-        setUserLocation(userCoords);
-        toast.success('Location detected');
-      },
-      (error) => {
-        console.error('Error getting user location:', error);
-        toast.error('Could not detect your location');
-        setUserLocation(defaultLocation);
-      }
-    );
+    if (!userLocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const userCoords = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+          setUserLocation(userCoords);
+          toast.success('Location detected');
+        },
+        (error) => {
+          console.error('Error getting user location:', error);
+          toast.error('Could not detect your location');
+          setUserLocation(initialUserLocation || defaultLocation);
+        }
+      );
+    }
 
     return () => {
       mapboxService.cleanup();
     };
-  }, [hasMapboxToken]);
+  }, [hasMapboxToken, userLocation, initialUserLocation]);
+
+  useEffect(() => {
+    if (mapLoaded && userLocation) {
+      loadFireData();
+      generateSafetyLocations();
+    }
+  }, [mapLoaded, userLocation]);
 
   useEffect(() => {
     if (mapLoaded && activeFires.length > 0) {
@@ -72,34 +94,25 @@ const MapView = () => {
 
   const initializeMap = async () => {
     try {
-      if (mapRef.current) {
-        const success = await mapboxService.initializeMap(mapRef.current);
+      if (mapRef.current && userLocation) {
+        const success = await mapboxService.initializeMap(mapRef.current, {
+          center: [userLocation.lng, userLocation.lat],
+          zoom: 11
+        });
         
         if (success) {
           setMapLoaded(true);
           toast.success('Map loaded successfully');
           
-          if (userLocation) {
-            mapboxService.addMarker({
-              id: 'user-location',
-              type: 'user',
-              coordinates: userLocation,
-              popup: {
-                title: 'Your Location',
-                content: 'You are here'
-              }
-            });
-          } else {
-            mapboxService.addMarker({
-              id: 'default-location',
-              type: 'user',
-              coordinates: defaultLocation,
-              popup: {
-                title: 'Your Location',
-                content: 'Default location (Los Angeles)'
-              }
-            });
-          }
+          mapboxService.addMarker({
+            id: 'user-location',
+            type: 'user',
+            coordinates: userLocation,
+            popup: {
+              title: `${username}'s Location`,
+              content: 'You are here'
+            }
+          });
         } else {
           toast.error('Failed to load map. Please check your token.');
         }
@@ -112,46 +125,227 @@ const MapView = () => {
 
   const loadFireData = async () => {
     try {
-      const fires = await fireDataService.getAllActiveFires();
-      setActiveFires(fires);
-      console.log('Loaded fire data:', fires);
+      if (!userLocation) return;
+      
+      const generatedFires = generateRandomFires(userLocation);
+      setActiveFires(generatedFires);
+      console.log('Generated fire data:', generatedFires);
       
       updateFireVisualizations();
       
-      const shelters = [
-        { id: 'shelter-1', name: 'Community Evacuation Center', coordinates: { lat: 34.07, lng: -118.15 } },
-        { id: 'shelter-2', name: 'High School Shelter', coordinates: { lat: 34.10, lng: -118.12 } },
-        { id: 'shelter-3', name: 'Red Cross Relief Center', coordinates: { lat: 34.02, lng: -118.20 } }
-      ];
-      
-      shelters.forEach(shelter => {
-        mapboxService.addMarker({
-          id: shelter.id,
-          type: 'shelter',
-          coordinates: shelter.coordinates,
-          popup: {
-            title: shelter.name,
-            content: 'Emergency shelter with food, water and medical supplies'
-          }
+      const inDanger = isLocationNearFires(userLocation, generatedFires);
+      if (inDanger) {
+        toast.error('You are near an active fire zone!', {
+          duration: 10000,
+          action: {
+            label: 'Evacuation Help',
+            onClick: () => setIsEmergencyMode(true),
+          },
         });
-      });
-      
-      if (userLocation) {
-        const inDanger = fireDataService.isLocationInFireZone(userLocation);
-        if (inDanger) {
-          toast.error('You are in an active fire zone!', {
-            duration: 10000,
-            action: {
-              label: 'Evacuation Help',
-              onClick: () => setIsEmergencyMode(true),
-            },
-          });
-        }
       }
     } catch (error) {
       console.error('Error loading fire data:', error);
       toast.error('Failed to load fire information');
     }
+  };
+
+  const generateRandomFires = (location: Coordinates): FireData[] => {
+    const fires: FireData[] = [];
+    const numFires = Math.floor(Math.random() * 3) + 2;
+    
+    for (let i = 0; i < numFires; i++) {
+      const distanceKm = 5 + Math.random() * 15;
+      const angle = Math.random() * Math.PI * 2;
+      
+      const latChange = (distanceKm / 111) * Math.cos(angle);
+      const lngChange = (distanceKm / (111 * Math.cos(location.lat * Math.PI / 180))) * Math.sin(angle);
+      
+      const fireCoords = {
+        lat: location.lat + latChange,
+        lng: location.lng + lngChange
+      };
+      
+      const fireSize = 3 + Math.random() * 20;
+      const fireRadius = Math.sqrt(fireSize / Math.PI);
+      const numPoints = 8;
+      const area: {lat: number, lng: number}[] = [];
+      
+      for (let j = 0; j <= numPoints; j++) {
+        const pointAngle = (j / numPoints) * Math.PI * 2;
+        const ptLatChange = (fireRadius / 111) * Math.cos(pointAngle);
+        const ptLngChange = (fireRadius / (111 * Math.cos(fireCoords.lat * Math.PI / 180))) * Math.sin(pointAngle);
+        
+        area.push({
+          lat: fireCoords.lat + ptLatChange,
+          lng: fireCoords.lng + ptLngChange
+        });
+      }
+      
+      const spreadDirection = Math.floor(Math.random() * 360);
+      const spreadRate = 200 + Math.floor(Math.random() * 800);
+      
+      const severityOptions: FireData['severity'][] = ['low', 'medium', 'high', 'extreme'];
+      const statusOptions: FireData['status'][] = ['active', 'contained', 'active'];
+      
+      fires.push({
+        id: `fire-${i}`,
+        name: getRandomFireName(),
+        coordinates: fireCoords,
+        severity: severityOptions[Math.floor(Math.random() * severityOptions.length)],
+        size: fireSize,
+        status: statusOptions[Math.floor(Math.random() * statusOptions.length)],
+        area: area,
+        spreadRadius: fireRadius * 1000,
+        spreadDirection: spreadDirection,
+        affectedRadius: fireRadius * 1500,
+        spreadRate: spreadRate,
+        updatedAt: new Date().toISOString()
+      });
+    }
+    
+    return fires;
+  };
+
+  const getRandomFireName = (): string => {
+    const prefixes = ['Canyon', 'Mountain', 'Forest', 'Ridge', 'Valley', 'Hill', 'Meadow', 'Creek', 'Lake', 'River'];
+    const suffixes = ['Fire', 'Blaze', 'Wildfire', 'Inferno', 'Burn', 'Flames'];
+    
+    const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+    
+    return `${prefix} ${suffix}`;
+  };
+
+  const isLocationNearFires = (location: Coordinates, fires: FireData[]): boolean => {
+    for (const fire of fires) {
+      const distance = calculateDistance(location, fire.coordinates);
+      if (distance < 8) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const calculateDistance = (point1: Coordinates, point2: Coordinates): number => {
+    const R = 6371;
+    const dLat = (point2.lat - point1.lat) * Math.PI / 180;
+    const dLon = (point2.lng - point1.lng) * Math.PI / 180;
+    const a = 
+      Math.sin(dLat/2) * Math.sin(dLat/2) +
+      Math.cos(point1.lat * Math.PI / 180) * Math.cos(point2.lat * Math.PI / 180) * 
+      Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
+    return R * c;
+  };
+
+  const generateSafetyLocations = () => {
+    if (!userLocation) return;
+    
+    const newShelters: MapMarker[] = [];
+    const newHospitals: MapMarker[] = [];
+    const newSafeZones: MapMarker[] = [];
+    
+    const numShelters = Math.floor(Math.random() * 3) + 3;
+    for (let i = 0; i < numShelters; i++) {
+      const distance = 2 + Math.random() * 6;
+      const angle = Math.random() * Math.PI * 2;
+      
+      const latChange = (distance / 111) * Math.cos(angle);
+      const lngChange = (distance / (111 * Math.cos(userLocation.lat * Math.PI / 180))) * Math.sin(angle);
+      
+      const shelterLocation = {
+        lat: userLocation.lat + latChange,
+        lng: userLocation.lng + lngChange
+      };
+      
+      newShelters.push({
+        id: `shelter-${i}`,
+        type: 'shelter',
+        coordinates: shelterLocation,
+        popup: {
+          title: getShelterName(),
+          content: 'Emergency shelter with food, water, and medical supplies'
+        }
+      });
+    }
+    
+    const numHospitals = Math.floor(Math.random() * 2) + 2;
+    for (let i = 0; i < numHospitals; i++) {
+      const distance = 3 + Math.random() * 7;
+      const angle = Math.random() * Math.PI * 2;
+      
+      const latChange = (distance / 111) * Math.cos(angle);
+      const lngChange = (distance / (111 * Math.cos(userLocation.lat * Math.PI / 180))) * Math.sin(angle);
+      
+      const hospitalLocation = {
+        lat: userLocation.lat + latChange,
+        lng: userLocation.lng + lngChange
+      };
+      
+      newHospitals.push({
+        id: `hospital-${i}`,
+        type: 'hospital',
+        coordinates: hospitalLocation,
+        color: '#0074d9',
+        popup: {
+          title: getHospitalName(),
+          content: 'Medical facility with emergency services'
+        }
+      });
+    }
+    
+    const numSafeZones = Math.floor(Math.random() * 3) + 4;
+    for (let i = 0; i < numSafeZones; i++) {
+      const distance = 1 + Math.random() * 5;
+      const angle = Math.random() * Math.PI * 2;
+      
+      const latChange = (distance / 111) * Math.cos(angle);
+      const lngChange = (distance / (111 * Math.cos(userLocation.lat * Math.PI / 180))) * Math.sin(angle);
+      
+      const safeZoneLocation = {
+        lat: userLocation.lat + latChange,
+        lng: userLocation.lng + lngChange
+      };
+      
+      newSafeZones.push({
+        id: `safezone-${i}`,
+        type: 'custom',
+        coordinates: safeZoneLocation,
+        color: '#2ecc40',
+        popup: {
+          title: 'Safe Zone',
+          content: 'Area designated as safe from fire spread'
+        }
+      });
+    }
+    
+    setShelters(newShelters);
+    setHospitals(newHospitals);
+    setSafeZones(newSafeZones);
+    
+    [...newShelters, ...newHospitals, ...newSafeZones].forEach(marker => {
+      mapboxService.addMarker(marker);
+    });
+  };
+
+  const getShelterName = (): string => {
+    const prefixes = ['Community', 'Red Cross', 'City', 'County', 'Emergency', 'Public'];
+    const suffixes = ['Evacuation Center', 'Shelter', 'Relief Center', 'Safe Haven', 'Refuge'];
+    
+    const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+    
+    return `${prefix} ${suffix}`;
+  };
+
+  const getHospitalName = (): string => {
+    const prefixes = ['General', 'Community', 'Memorial', 'Regional', 'County', 'St. Mary\'s', 'Sacred Heart'];
+    const suffixes = ['Hospital', 'Medical Center', 'Health Center', 'Emergency Center'];
+    
+    const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+    
+    return `${prefix} ${suffix}`;
   };
 
   const updateFireVisualizations = () => {
@@ -162,44 +356,51 @@ const MapView = () => {
     });
     
     activeFires.forEach((fire, index) => {
-      mapboxService.addMarker({
-        id: `fire-${index}`,
-        type: 'fire',
-        coordinates: fire.coordinates,
-        popup: {
-          title: `${fire.name} (${fire.severity})`,
-          content: `Size: ${fire.size}km² | Status: ${fire.status} | Spreading at ${fire.spreadRate}m/hr`
+      if (fire.status === 'active') {
+        mapboxService.addMarker({
+          id: `fire-${index}`,
+          type: 'fire',
+          coordinates: fire.coordinates,
+          popup: {
+            title: `${fire.name} (${fire.severity})`,
+            content: `Size: ${fire.size.toFixed(1)}km² | Status: ${fire.status} | Spreading at ${fire.spreadRate}m/hr`
+          }
+        });
+        
+        let prediction;
+        if (selectedTimeframe === 'current') {
+          prediction = { spreadRadius: fire.spreadRadius, affectedRadius: fire.affectedRadius };
+        } else {
+          prediction = fireDataService.getPredictedSpread(fire.id, selectedTimeframe);
         }
-      });
-      
-      const prediction = fireDataService.getPredictedSpread(fire.id, selectedTimeframe);
-      
-      mapboxService.addFireZone({
-        id: `fire-zone-${fire.id}`,
-        coordinates: fire.coordinates,
-        radiusInMeters: fire.size * 250,
-        color: 'rgba(255, 25, 25, 0.8)',
-        borderColor: 'rgba(255, 25, 25, 1)',
-        borderWidth: 2
-      });
-      
-      mapboxService.addFireZone({
-        id: `fire-spread-${fire.id}`,
-        coordinates: fire.coordinates,
-        radiusInMeters: prediction.spreadRadius,
-        color: 'rgba(255, 125, 25, 0.5)',
-        borderColor: 'rgba(255, 125, 25, 0.8)',
-        borderWidth: 1
-      });
-      
-      mapboxService.addFireZone({
-        id: `fire-affected-${fire.id}`,
-        coordinates: fire.coordinates,
-        radiusInMeters: prediction.affectedRadius,
-        color: 'rgba(255, 200, 25, 0.3)',
-        borderColor: 'rgba(255, 200, 25, 0.5)',
-        borderWidth: 1
-      });
+        
+        mapboxService.addFireZone({
+          id: `fire-zone-${fire.id}`,
+          coordinates: fire.coordinates,
+          radiusInMeters: fire.spreadRadius,
+          color: 'rgba(255, 25, 25, 0.8)',
+          borderColor: 'rgba(255, 25, 25, 1)',
+          borderWidth: 2
+        });
+        
+        mapboxService.addFireZone({
+          id: `fire-spread-${fire.id}`,
+          coordinates: fire.coordinates,
+          radiusInMeters: prediction.spreadRadius,
+          color: 'rgba(255, 125, 25, 0.5)',
+          borderColor: 'rgba(255, 125, 25, 0.8)',
+          borderWidth: 1
+        });
+        
+        mapboxService.addFireZone({
+          id: `fire-affected-${fire.id}`,
+          coordinates: fire.coordinates,
+          radiusInMeters: prediction.affectedRadius,
+          color: 'rgba(255, 200, 25, 0.3)',
+          borderColor: 'rgba(255, 200, 25, 0.5)',
+          borderWidth: 1
+        });
+      }
     });
   };
 
@@ -254,7 +455,7 @@ const MapView = () => {
             variant="outline" 
             size="icon" 
             className="map-controls hover-lift bg-white/80 backdrop-blur-sm hover:bg-white"
-            onClick={handleLocateMe}
+            onClick={() => userLocation && mapboxService.setCenter(userLocation)}
           >
             <LocateFixed className="h-5 w-5" />
             <span className="sr-only">Locate Me</span>
@@ -289,7 +490,7 @@ const MapView = () => {
         </div>
         <Tabs 
           value={selectedTimeframe} 
-          onValueChange={handleTimeframeChange}
+          onValueChange={setSelectedTimeframe}
           className="w-full"
         >
           <TabsList className="grid grid-cols-5 h-9">
@@ -309,7 +510,7 @@ const MapView = () => {
       <div className="absolute bottom-12 left-1/2 transform -translate-x-1/2 flex gap-3 w-11/12 max-w-md">
         <Button 
           className="flex-1 bg-fire hover:bg-fire-dark text-white gap-2 hover-lift"
-          onClick={handleEmergencyRequest}
+          onClick={() => setIsEmergencyMode(true)}
         >
           <AlertTriangle className="h-4 w-4" />
           <span>Request Evacuation</span>
@@ -318,23 +519,23 @@ const MapView = () => {
         <Button 
           variant="outline" 
           className="flex-1 border-safe text-safe hover:text-safe-foreground hover:bg-safe gap-2 hover-lift bg-white/80 backdrop-blur-sm"
-          onClick={handleViewSafeRoutes}
+          onClick={() => setShowSafeRoutes(true)}
         >
           <Navigation className="h-4 w-4" />
           <span>Safe Routes</span>
         </Button>
       </div>
       
-      {isEmergencyMode && (
+      {isEmergencyMode && userLocation && (
         <EmergencyPanel 
-          userLocation={userLocation || defaultLocation}
+          userLocation={userLocation}
           onClose={() => setIsEmergencyMode(false)}
         />
       )}
       
-      {showSafeRoutes && (
+      {showSafeRoutes && userLocation && (
         <SafeRoutes
-          userLocation={userLocation || defaultLocation}
+          userLocation={userLocation}
           onClose={() => setShowSafeRoutes(false)}
         />
       )}
@@ -343,7 +544,7 @@ const MapView = () => {
         <div className="absolute top-4 left-4 bg-white/80 backdrop-blur-sm p-3 rounded-lg shadow-md">
           <h3 className="text-sm font-medium mb-2 flex items-center gap-1">
             <Flame className="h-4 w-4 text-red-500" />
-            <span>Fire Legend</span>
+            <span>Map Legend</span>
           </h3>
           <div className="space-y-2 text-xs">
             <div className="flex items-center gap-2">
@@ -361,6 +562,14 @@ const MapView = () => {
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 rounded-full bg-green-500"></div>
               <span>Evacuation Centers</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-blue-500"></div>
+              <span>Hospitals</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-purple-500"></div>
+              <span>Your Location</span>
             </div>
           </div>
         </div>
