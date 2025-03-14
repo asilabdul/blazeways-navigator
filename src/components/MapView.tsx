@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from 'react';
 import { 
   Layers, Compass, AlertTriangle, 
@@ -33,20 +32,17 @@ const MapView = () => {
   const [showSafeRoutes, setShowSafeRoutes] = useState(false);
   const [hasMapboxToken, setHasMapboxToken] = useState(!!mapboxService.getToken());
   
-  // Mock initial coordinates for demo
   const defaultLocation: Coordinates = {
     lat: 34.052235,
     lng: -118.243683
   };
 
-  // Initialize map when component mounts or token changes
   useEffect(() => {
     if (mapRef.current && hasMapboxToken) {
       initializeMap();
       loadFireData();
     }
     
-    // Get user location
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const userCoords = {
@@ -63,14 +59,12 @@ const MapView = () => {
       }
     );
 
-    // Cleanup
     return () => {
       mapboxService.cleanup();
     };
   }, [hasMapboxToken]);
 
   useEffect(() => {
-    // Update fire visualizations when timeframe changes
     if (mapLoaded && activeFires.length > 0) {
       updateFireVisualizations();
     }
@@ -85,7 +79,6 @@ const MapView = () => {
           setMapLoaded(true);
           toast.success('Map loaded successfully');
           
-          // Add user marker
           if (userLocation) {
             mapboxService.addMarker({
               id: 'user-location',
@@ -125,7 +118,6 @@ const MapView = () => {
       
       updateFireVisualizations();
       
-      // Add evacuation centers as shelter markers
       const shelters = [
         { id: 'shelter-1', name: 'Community Evacuation Center', coordinates: { lat: 34.07, lng: -118.15 } },
         { id: 'shelter-2', name: 'High School Shelter', coordinates: { lat: 34.10, lng: -118.12 } },
@@ -144,7 +136,6 @@ const MapView = () => {
         });
       });
       
-      // Check if user is in a fire zone
       if (userLocation) {
         const inDanger = fireDataService.isLocationInFireZone(userLocation);
         if (inDanger) {
@@ -164,16 +155,13 @@ const MapView = () => {
   };
 
   const updateFireVisualizations = () => {
-    // Clear existing fire visualizations
-    activeFires.forEach((fire, index) => {
+    activeFires.forEach((fire) => {
       mapboxService.removeLayer(`fire-zone-${fire.id}`);
       mapboxService.removeLayer(`fire-spread-${fire.id}`);
       mapboxService.removeLayer(`fire-affected-${fire.id}`);
     });
     
-    // Add fire markers and visualizations with updated timeframe predictions
     activeFires.forEach((fire, index) => {
-      // Add a marker for the fire
       mapboxService.addMarker({
         id: `fire-${index}`,
         type: 'fire',
@@ -184,20 +172,17 @@ const MapView = () => {
         }
       });
       
-      // Get predicted spread based on timeframe
       const prediction = fireDataService.getPredictedSpread(fire.id, selectedTimeframe);
       
-      // Add fire core zone (already burning)
       mapboxService.addFireZone({
         id: `fire-zone-${fire.id}`,
         coordinates: fire.coordinates,
-        radiusInMeters: fire.size * 250, // Convert to approx radius in meters
+        radiusInMeters: fire.size * 250,
         color: 'rgba(255, 25, 25, 0.8)',
         borderColor: 'rgba(255, 25, 25, 1)',
         borderWidth: 2
       });
       
-      // Add fire spread zone (where fire is actively spreading)
       mapboxService.addFireZone({
         id: `fire-spread-${fire.id}`,
         coordinates: fire.coordinates,
@@ -207,7 +192,6 @@ const MapView = () => {
         borderWidth: 1
       });
       
-      // Add affected zone (smoke, heat, potential danger)
       mapboxService.addFireZone({
         id: `fire-affected-${fire.id}`,
         coordinates: fire.coordinates,
@@ -250,15 +234,12 @@ const MapView = () => {
 
   return (
     <div className="relative w-full h-[calc(100vh-4rem)] bg-muted/30">
-      {/* MapBox Token Input */}
       {!hasMapboxToken && <MapboxTokenInput onTokenSet={handleTokenSet} />}
       
-      {/* Map Container */}
       <div 
         ref={mapRef} 
         className="absolute inset-0 bg-gradient-to-br from-gray-100 to-blue-50 dark:from-gray-900 dark:to-blue-950 overflow-hidden"
       >
-        {/* Fallback UI if map not loaded */}
         {!mapLoaded && hasMapboxToken && (
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <div className="animate-spin h-12 w-12 border-4 border-primary border-t-transparent rounded-full mb-4"></div>
@@ -267,7 +248,6 @@ const MapView = () => {
         )}
       </div>
       
-      {/* Map Controls */}
       {mapLoaded && (
         <div className="absolute top-4 right-4 flex flex-col gap-2">
           <Button 
@@ -300,7 +280,6 @@ const MapView = () => {
         </div>
       )}
       
-      {/* Time Prediction Slider */}
       <div className="absolute bottom-32 left-1/2 transform -translate-x-1/2 glass-panel py-3 px-4 w-11/12 max-w-md bg-white/80 backdrop-blur-md rounded-lg shadow-lg">
         <div className="mb-2 flex justify-between items-center">
           <h3 className="text-sm font-medium">Fire Spread Prediction</h3>
@@ -327,7 +306,6 @@ const MapView = () => {
         </Tabs>
       </div>
       
-      {/* Emergency Actions */}
       <div className="absolute bottom-12 left-1/2 transform -translate-x-1/2 flex gap-3 w-11/12 max-w-md">
         <Button 
           className="flex-1 bg-fire hover:bg-fire-dark text-white gap-2 hover-lift"
@@ -347,7 +325,6 @@ const MapView = () => {
         </Button>
       </div>
       
-      {/* Emergency Request Panel */}
       {isEmergencyMode && (
         <EmergencyPanel 
           userLocation={userLocation || defaultLocation}
@@ -355,7 +332,6 @@ const MapView = () => {
         />
       )}
       
-      {/* Safe Routes Panel */}
       {showSafeRoutes && (
         <SafeRoutes
           userLocation={userLocation || defaultLocation}
@@ -363,7 +339,6 @@ const MapView = () => {
         />
       )}
       
-      {/* Fire Legend */}
       {mapLoaded && (
         <div className="absolute top-4 left-4 bg-white/80 backdrop-blur-sm p-3 rounded-lg shadow-md">
           <h3 className="text-sm font-medium mb-2 flex items-center gap-1">

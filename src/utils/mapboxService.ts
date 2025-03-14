@@ -230,32 +230,90 @@ class MapboxService {
     // Check if the source already exists and remove it
     this.removeLayer(id);
 
+    // Add a source for the fire zone using a GeoJSON circle
+    const center: [number, number] = [coordinates.lng, coordinates.lat];
+    const circleGeoJSON = this.createGeoJSONCircle(center, radiusInMeters);
+
     // Add the source
     this.map.addSource(id, {
       type: 'geojson',
-      data: {
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [coordinates.lng, coordinates.lat]
-        },
-        properties: {}
-      }
+      data: circleGeoJSON
     });
 
     // Add the layer
     this.map.addLayer({
       id: id,
-      type: 'circle',
+      type: 'fill',
       source: id,
       paint: {
-        'circle-radius': radiusInMeters / 5, // Scale down for visual purposes
-        'circle-color': color,
-        'circle-stroke-width': borderWidth,
-        'circle-stroke-color': borderColor,
-        'circle-opacity': 0.6
+        'fill-color': color,
+        'fill-opacity': 0.6,
+        'fill-outline-color': borderColor
       }
     });
+
+    // Add border layer if border width is specified
+    if (borderWidth > 0) {
+      this.map.addLayer({
+        id: `${id}-border`,
+        type: 'line',
+        source: id,
+        paint: {
+          'line-color': borderColor,
+          'line-width': borderWidth
+        }
+      });
+    }
+  }
+
+  /**
+   * Create a GeoJSON circle with given center and radius
+   * This ensures the circle has a fixed size regardless of zoom level
+   */
+  private createGeoJSONCircle(
+    center: [number, number], 
+    radiusInMeters: number, 
+    points: number = 64
+  ): GeoJSON.FeatureCollection {
+    const coords = {
+      latitude: center[1],
+      longitude: center[0]
+    };
+
+    const km = radiusInMeters / 1000;
+    const ret: GeoJSON.Feature[] = [];
+    const distanceX = km / (111.320 * Math.cos(coords.latitude * Math.PI / 180));
+    const distanceY = km / 110.574;
+
+    const points_array: number[][] = [];
+
+    for (let i = 0; i < points; i++) {
+      const theta = (i / points) * (2 * Math.PI);
+      const x = distanceX * Math.cos(theta);
+      const y = distanceY * Math.sin(theta);
+      
+      points_array.push([
+        coords.longitude + x,
+        coords.latitude + y
+      ]);
+    }
+    
+    // Add the first point at the end to close the circle
+    points_array.push(points_array[0]);
+
+    ret.push({
+      type: 'Feature',
+      geometry: {
+        type: 'Polygon',
+        coordinates: [points_array]
+      },
+      properties: {}
+    });
+
+    return {
+      type: 'FeatureCollection',
+      features: ret
+    };
   }
 
   /**
@@ -263,6 +321,11 @@ class MapboxService {
    */
   removeLayer(id: string): void {
     if (!this.map) return;
+    
+    // Remove the border layer if it exists
+    if (this.map.getLayer(`${id}-border`)) {
+      this.map.removeLayer(`${id}-border`);
+    }
     
     if (this.map.getLayer(id)) {
       this.map.removeLayer(id);
