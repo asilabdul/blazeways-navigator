@@ -10,6 +10,9 @@ import NotFound from "./pages/NotFound";
 import StartPage from "./pages/StartPage";
 import { mapboxService } from './utils/mapboxService';
 
+// Add custom colors to CSS variables
+import "./styles.css";
+
 const queryClient = new QueryClient();
 
 const App = () => {
@@ -49,4 +52,3 @@ const App = () => {
 };
 
 export default App;
-

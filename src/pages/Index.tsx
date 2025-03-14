@@ -5,13 +5,15 @@ import Layout from '@/components/Layout';
 import MapView from '@/components/MapView';
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Navigation, AlertTriangle } from "lucide-react";
+import { Navigation, AlertTriangle, MessageCircle } from "lucide-react";
 import SafeRoutes from '@/components/SafeRoutes';
 import EmergencyPanel from '@/components/EmergencyPanel';
+import ChatPanel from '@/components/ChatPanel';
 
 const Index = () => {
   const [showSafeRoutes, setShowSafeRoutes] = useState(false);
   const [showEmergency, setShowEmergency] = useState(false);
+  const [showChat, setShowChat] = useState(false);
   const [userLocation, setUserLocation] = useState({
     lat: 34.052235,
     lng: -118.243683
@@ -54,7 +56,7 @@ const Index = () => {
     <Layout>
       <MapView initialUserLocation={userLocation} username={username} />
       
-      {/* Quick access testing buttons - only for proof of concept */}
+      {/* Quick access buttons */}
       <div className="fixed bottom-4 right-4 z-10 flex flex-col gap-2">
         <Button 
           variant="outline" 
@@ -73,6 +75,15 @@ const Index = () => {
           <AlertTriangle className="h-4 w-4" />
           <span>Test Emergency</span>
         </Button>
+        
+        <Button 
+          variant="outline" 
+          className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2 border-primary text-primary hover:text-primary"
+          onClick={() => setShowChat(true)}
+        >
+          <MessageCircle className="h-4 w-4" />
+          <span>Open Chat</span>
+        </Button>
       </div>
       
       {showSafeRoutes && (
@@ -88,6 +99,13 @@ const Index = () => {
           onClose={() => setShowEmergency(false)}
         />
       )}
+      
+      <ChatPanel
+        open={showChat}
+        onClose={() => setShowChat(false)}
+        username={username}
+        userLocation={userLocation}
+      />
     </Layout>
   );
 };

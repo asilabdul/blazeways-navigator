@@ -1,0 +1,70 @@
+
+:root {
+  --color-fire: #e11d48;
+  --color-fire-dark: #be123c;
+  --color-safe: #16a34a;
+  --color-safe-foreground: #f0fdf4;
+  --color-danger: #dc2626;
+  --color-warning: #eab308;
+  --color-info: #0ea5e9;
+}
+
+/* Custom classes */
+.bg-fire {
+  background-color: var(--color-fire);
+}
+
+.hover\:bg-fire-dark:hover {
+  background-color: var(--color-fire-dark);
+}
+
+.text-fire {
+  color: var(--color-fire);
+}
+
+.border-fire {
+  border-color: var(--color-fire);
+}
+
+.bg-safe {
+  background-color: var(--color-safe);
+}
+
+.text-safe {
+  color: var(--color-safe);
+}
+
+.hover\:text-safe-foreground:hover {
+  color: var(--color-safe-foreground);
+}
+
+.border-safe {
+  border-color: var(--color-safe);
+}
+
+.hover\:bg-safe:hover {
+  background-color: var(--color-safe);
+}
+
+.text-danger {
+  color: var(--color-danger);
+}
+
+.border-danger {
+  border-color: var(--color-danger);
+}
+
+/* Utility classes */
+.hover-lift {
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.glass-panel {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
