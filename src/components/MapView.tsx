@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import 'mapbox-gl/dist/mapbox-gl.css';
 
-import { mapboxService, type Coordinates, type MapMarker } from '@/utils/mapboxService';
+import { mapboxService, type Coordinates, type MapMarker, type POI } from '@/utils/mapboxService';
 import { fireDataService, type FireData } from '@/utils/fireDataService';
 import EmergencyPanel from './EmergencyPanel';
 import SafeRoutes from './SafeRoutes';
@@ -38,7 +38,9 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
   const [hasMapboxToken, setHasMapboxToken] = useState(!!mapboxService.getToken());
   const [shelters, setShelters] = useState<MapMarker[]>([]);
   const [hospitals, setHospitals] = useState<MapMarker[]>([]);
+  const [medicalPOIs, setMedicalPOIs] = useState<POI[]>([]);
   const [safeZones, setSafeZones] = useState<MapMarker[]>([]);
+  const [isLoadingPOIs, setIsLoadingPOIs] = useState(false);
   
   const defaultLocation: Coordinates = {
     lat: 34.052235,
@@ -82,7 +84,8 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
   useEffect(() => {
     if (mapLoaded && userLocation) {
       loadFireData();
-      generateSafetyLocations();
+      fetchMedicalLocations();
+      generateShelters();
     }
   }, [mapLoaded, userLocation]);
 
@@ -146,6 +149,49 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
     } catch (error) {
       console.error('Error loading fire data:', error);
       toast.error('Failed to load fire information');
+    }
+  };
+
+  const fetchMedicalLocations = async () => {
+    if (!userLocation) return;
+    
+    try {
+      setIsLoadingPOIs(true);
+      const fetchedHospitals = await mapboxService.fetchPOIs('hospital', userLocation, 20);
+      const fetchedClinics = await mapboxService.fetchPOIs('medical clinic', userLocation, 20);
+      
+      const allMedicalPOIs = [...fetchedHospitals, ...fetchedClinics];
+      const uniquePOIs = allMedicalPOIs.filter((poi, index, self) => 
+        index === self.findIndex(p => p.coordinates.lat === poi.coordinates.lat && 
+                                     p.coordinates.lng === poi.coordinates.lng)
+      );
+      
+      setMedicalPOIs(uniquePOIs);
+      
+      const hospitalMarkers: MapMarker[] = uniquePOIs.map(poi => ({
+        id: poi.id,
+        type: 'hospital',
+        coordinates: poi.coordinates,
+        color: '#0074d9',
+        popup: {
+          title: poi.name,
+          content: `${poi.properties?.fullName || ''}<br>Distance: ${poi.properties?.distanceKm.toFixed(1)}km`
+        }
+      }));
+      
+      setHospitals(hospitalMarkers);
+      
+      hospitalMarkers.forEach(marker => {
+        mapboxService.addMarker(marker);
+      });
+      
+      console.log('Loaded medical facilities:', uniquePOIs.length);
+      toast.success(`Found ${uniquePOIs.length} medical facilities nearby`);
+    } catch (error) {
+      console.error('Error fetching medical locations:', error);
+      toast.error('Failed to load medical facilities');
+    } finally {
+      setIsLoadingPOIs(false);
     }
   };
 
@@ -238,11 +284,10 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
     return R * c;
   };
 
-  const generateSafetyLocations = () => {
+  const generateShelters = () => {
     if (!userLocation) return;
     
     const newShelters: MapMarker[] = [];
-    const newHospitals: MapMarker[] = [];
     const newSafeZones: MapMarker[] = [];
     
     const numShelters = Math.floor(Math.random() * 3) + 3;
@@ -265,31 +310,6 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         popup: {
           title: getShelterName(),
           content: 'Emergency shelter with food, water, and medical supplies'
-        }
-      });
-    }
-    
-    const numHospitals = Math.floor(Math.random() * 2) + 2;
-    for (let i = 0; i < numHospitals; i++) {
-      const distance = 3 + Math.random() * 7;
-      const angle = Math.random() * Math.PI * 2;
-      
-      const latChange = (distance / 111) * Math.cos(angle);
-      const lngChange = (distance / (111 * Math.cos(userLocation.lat * Math.PI / 180))) * Math.sin(angle);
-      
-      const hospitalLocation = {
-        lat: userLocation.lat + latChange,
-        lng: userLocation.lng + lngChange
-      };
-      
-      newHospitals.push({
-        id: `hospital-${i}`,
-        type: 'hospital',
-        coordinates: hospitalLocation,
-        color: '#0074d9',
-        popup: {
-          title: getHospitalName(),
-          content: 'Medical facility with emergency services'
         }
       });
     }
@@ -320,10 +340,9 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
     }
     
     setShelters(newShelters);
-    setHospitals(newHospitals);
     setSafeZones(newSafeZones);
     
-    [...newShelters, ...newHospitals, ...newSafeZones].forEach(marker => {
+    [...newShelters, ...newSafeZones].forEach(marker => {
       mapboxService.addMarker(marker);
     });
   };
@@ -331,16 +350,6 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
   const getShelterName = (): string => {
     const prefixes = ['Community', 'Red Cross', 'City', 'County', 'Emergency', 'Public'];
     const suffixes = ['Evacuation Center', 'Shelter', 'Relief Center', 'Safe Haven', 'Refuge'];
-    
-    const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
-    const suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
-    
-    return `${prefix} ${suffix}`;
-  };
-
-  const getHospitalName = (): string => {
-    const prefixes = ['General', 'Community', 'Memorial', 'Regional', 'County', 'St. Mary\'s', 'Sacred Heart'];
-    const suffixes = ['Hospital', 'Medical Center', 'Health Center', 'Emergency Center'];
     
     const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
     const suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
@@ -565,12 +574,20 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 rounded-full bg-blue-500"></div>
-              <span>Hospitals</span>
+              <span>Hospitals ({hospitals.length})</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 rounded-full bg-purple-500"></div>
               <span>Your Location</span>
             </div>
+            {isLoadingPOIs && (
+              <div className="flex items-center gap-2 text-muted-foreground italic">
+                <div className="w-4 h-4 flex items-center justify-center">
+                  <div className="animate-spin w-3 h-3 border-2 border-current border-t-transparent rounded-full"></div>
+                </div>
+                <span>Loading medical locations...</span>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -29,6 +29,14 @@ export type FireZoneOptions = {
   borderWidth?: number;
 };
 
+export type POI = {
+  id: string;
+  name: string;
+  coordinates: Coordinates;
+  category: string;
+  properties?: Record<string, any>;
+};
+
 class MapboxService {
   private map: mapboxgl.Map | null = null;
   private markers: { [id: string]: mapboxgl.Marker } = {};
@@ -107,6 +115,13 @@ class MapboxService {
         resolve(false);
       }
     });
+  }
+
+  /**
+   * Get map instance
+   */
+  getMap(): mapboxgl.Map | null {
+    return this.map;
   }
 
   /**
@@ -334,6 +349,84 @@ class MapboxService {
     if (this.map.getSource(id)) {
       this.map.removeSource(id);
     }
+  }
+
+  /**
+   * Fetch POIs (Points of Interest) from Mapbox
+   * @param category The category of POIs to fetch (e.g., 'hospital', 'school')
+   * @param center The center coordinates to search around
+   * @param radius The radius in kilometers to search within
+   */
+  async fetchPOIs(category: string, center: Coordinates, radius: number = 10): Promise<POI[]> {
+    if (!this.map || !mapboxgl.accessToken) {
+      console.error('Map not initialized or no access token');
+      return [];
+    }
+
+    try {
+      // Use Mapbox Geocoding API to search for places
+      const query = encodeURIComponent(category);
+      const proximity = `${center.lng},${center.lat}`;
+      const limit = 10; // Limit results to 10 POIs
+      
+      const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${query}.json?proximity=${proximity}&limit=${limit}&types=poi&access_token=${mapboxgl.accessToken}`;
+      
+      const response = await fetch(url);
+      const data = await response.json();
+      
+      if (!data.features || !Array.isArray(data.features)) {
+        console.error('Invalid response from Mapbox API', data);
+        return [];
+      }
+      
+      // Map the features to our POI type
+      const pois: POI[] = data.features.map((feature: any, index: number) => {
+        const coordinates = {
+          lng: feature.center[0],
+          lat: feature.center[1]
+        };
+        
+        // Calculate distance to filter out results too far away
+        const distanceKm = this.calculateDistance(center, coordinates);
+        
+        return {
+          id: `${category}-${index}-${feature.id || Date.now()}`,
+          name: feature.text || `${category} ${index + 1}`,
+          coordinates,
+          category,
+          properties: {
+            fullName: feature.place_name,
+            distanceKm,
+            address: feature.properties?.address,
+            ...feature.properties
+          }
+        };
+      });
+      
+      // Filter POIs by distance if radius is provided
+      return pois.filter(poi => {
+        if (!radius) return true;
+        return poi.properties?.distanceKm <= radius;
+      });
+    } catch (error) {
+      console.error('Error fetching POIs from Mapbox:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Calculate distance between two coordinates in kilometers
+   */
+  calculateDistance(point1: Coordinates, point2: Coordinates): number {
+    const R = 6371; // Earth's radius in km
+    const dLat = (point2.lat - point1.lat) * Math.PI / 180;
+    const dLon = (point2.lng - point1.lng) * Math.PI / 180;
+    const a = 
+      Math.sin(dLat/2) * Math.sin(dLat/2) +
+      Math.cos(point1.lat * Math.PI / 180) * Math.cos(point2.lat * Math.PI / 180) * 
+      Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
+    return R * c;
   }
 
   /**
