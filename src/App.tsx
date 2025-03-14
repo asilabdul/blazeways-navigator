@@ -8,19 +8,27 @@ import { useEffect, useState } from "react";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import StartPage from "./pages/StartPage";
+import { mapboxService } from './utils/mapboxService';
 
 const queryClient = new QueryClient();
 
 const App = () => {
   const [isUserConfigured, setIsUserConfigured] = useState(false);
+  const [hasMapboxToken, setHasMapboxToken] = useState(!!mapboxService.getToken());
   
   useEffect(() => {
     // Check if user has already configured their username and location
     const username = localStorage.getItem('blazeways_username');
     const location = localStorage.getItem('blazeways_location');
+    const mapboxToken = localStorage.getItem('mapbox_token');
     
-    setIsUserConfigured(!!(username && location));
-  }, []);
+    if (mapboxToken) {
+      mapboxService.setToken(mapboxToken);
+      setHasMapboxToken(true);
+    }
+    
+    setIsUserConfigured(!!(username && location && hasMapboxToken));
+  }, [hasMapboxToken]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -41,3 +49,4 @@ const App = () => {
 };
 
 export default App;
+

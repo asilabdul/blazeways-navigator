@@ -10,11 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { MapPin, User, ArrowRight } from 'lucide-react';
 import { mapboxService, type Coordinates } from '@/utils/mapboxService';
+import MapboxTokenInput from '@/components/MapboxTokenInput';
 
 const StartPage = () => {
   const [username, setUsername] = useState('');
   const [selectedLocation, setSelectedLocation] = useState<Coordinates | null>(null);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [hasMapboxToken, setHasMapboxToken] = useState(!!mapboxService.getToken());
   const mapRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   
@@ -55,7 +57,7 @@ const StartPage = () => {
     return () => {
       mapboxService.cleanup();
     };
-  }, [isMapLoaded]);
+  }, [isMapLoaded, hasMapboxToken]);
   
   const initializeMap = async () => {
     try {
@@ -65,10 +67,9 @@ const StartPage = () => {
       
       if (success) {
         setIsMapLoaded(true);
-        const map = mapboxgl.Map.prototype;
         
         // Add click handler to set location
-        map.on('click', (e) => {
+        mapboxService.getMap()?.on('click', (e) => {
           const coords = {
             lat: e.lngLat.lat,
             lng: e.lngLat.lng
@@ -115,6 +116,11 @@ const StartPage = () => {
       return;
     }
     
+    if (!mapboxService.getToken()) {
+      toast.error('Please set your Mapbox token first');
+      return;
+    }
+    
     // Save user data to localStorage
     localStorage.setItem('blazeways_username', username);
     localStorage.setItem('blazeways_location', JSON.stringify(selectedLocation));
@@ -123,6 +129,13 @@ const StartPage = () => {
     
     // Navigate to main app
     navigate('/');
+  };
+  
+  const handleTokenSet = () => {
+    setHasMapboxToken(true);
+    if (mapRef.current) {
+      initializeMap();
+    }
   };
   
   return (
@@ -135,20 +148,15 @@ const StartPage = () => {
       <main className="flex-1 container max-w-4xl mx-auto px-4 py-8 flex flex-col lg:flex-row gap-8">
         <div className="flex-1 order-2 lg:order-1">
           <div ref={mapRef} className="w-full h-96 lg:h-full rounded-xl shadow-lg overflow-hidden bg-slate-200 dark:bg-slate-800">
-            {!isMapLoaded && mapboxService.getToken() && (
+            {!hasMapboxToken ? (
+              <div className="h-full flex items-center justify-center p-6 text-center">
+                <MapboxTokenInput onTokenSet={handleTokenSet} />
+              </div>
+            ) : !isMapLoaded ? (
               <div className="h-full flex items-center justify-center">
                 <div className="animate-spin h-12 w-12 border-4 border-primary border-t-transparent rounded-full"></div>
               </div>
-            )}
-            
-            {!mapboxService.getToken() && (
-              <div className="h-full flex items-center justify-center p-6 text-center">
-                <div>
-                  <MapPin className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                  <p className="mb-4">Please set your Mapbox token to enable location selection</p>
-                </div>
-              </div>
-            )}
+            ) : null}
           </div>
         </div>
         
@@ -198,7 +206,11 @@ const StartPage = () => {
                 </div>
               </div>
               
-              <Button type="submit" className="w-full gap-2">
+              <Button 
+                type="submit" 
+                className="w-full gap-2"
+                disabled={!hasMapboxToken || !selectedLocation || !username.trim()}
+              >
                 <span>Continue to App</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
@@ -211,3 +223,4 @@ const StartPage = () => {
 };
 
 export default StartPage;
+
