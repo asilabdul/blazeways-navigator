@@ -26,6 +26,7 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
   const [navigationActive, setNavigationActive] = useState(false);
   
   useEffect(() => {
+    console.log("Loading routes with user location:", userLocation);
     loadRoutes();
   }, [userLocation]);
 
@@ -38,6 +39,7 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
       
       // Get safe evacuation routes based on current location
       const availableRoutes = mapService.getAvailableRoutes(userLocation, fireAreas);
+      console.log("Available routes generated:", availableRoutes);
       setRoutes(availableRoutes);
       
       // Automatically select the safest route
@@ -108,7 +110,6 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
     }
   };
 
-  // Generate mock route points between user location and destination
   const generateRoutePoints = (start: Coordinates, route: RouteType): Coordinates[] => {
     const points: Coordinates[] = [start];
     

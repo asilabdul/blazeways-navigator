@@ -1,4 +1,3 @@
-
 // This is a mock service that would actually connect to Google Maps API
 // In a real implementation, we would use the Google Maps JavaScript API
 
@@ -30,14 +29,16 @@ class MapService {
   private isLoaded: boolean = false;
   private mapElement: HTMLElement | null = null;
   
-  // Mock evacuation shelters for demo
-  private mockEvacuationShelters: Coordinates[] = [
-    { lat: 34.07, lng: -118.15 }, // East
-    { lat: 34.10, lng: -118.12 }, // Northeast
-    { lat: 34.02, lng: -118.20 }, // Southeast
-    { lat: 34.00, lng: -118.30 }, // South
-    { lat: 34.10, lng: -118.40 }  // Northwest
-  ];
+  // Dynamically generate evacuation shelters based on user location
+  private getEvacuationShelters(userLocation: Coordinates): Coordinates[] {
+    return [
+      { lat: userLocation.lat + 0.02, lng: userLocation.lng - 0.03 }, // East
+      { lat: userLocation.lat + 0.03, lng: userLocation.lng - 0.01 }, // Northeast
+      { lat: userLocation.lat - 0.01, lng: userLocation.lng - 0.03 }, // Southeast
+      { lat: userLocation.lat - 0.02, lng: userLocation.lng - 0.01 }, // South
+      { lat: userLocation.lat + 0.03, lng: userLocation.lng + 0.02 }  // Northwest
+    ];
+  }
 
   constructor() {
     // This would be used for actual Google Maps initialization
@@ -103,8 +104,11 @@ class MapService {
   }
 
   private findClosestShelters(location: Coordinates, count: number): Coordinates[] {
+    // Generate shelters based on the current user location
+    const mockEvacuationShelters = this.getEvacuationShelters(location);
+    
     // Sort shelters by distance to the location
-    return [...this.mockEvacuationShelters]
+    return [...mockEvacuationShelters]
       .sort((a, b) => {
         const distA = this.calculateDistanceBetween(location, a);
         const distB = this.calculateDistanceBetween(location, b);
@@ -128,8 +132,9 @@ class MapService {
       const lng = start.lng + (end.lng - start.lng) * fraction;
       
       // Add some random variation to make the route look more realistic
-      const latJitter = (Math.random() - 0.5) * 0.01;
-      const lngJitter = (Math.random() - 0.5) * 0.01;
+      // Using smaller jitter values to keep routes more realistic
+      const latJitter = (Math.random() - 0.5) * 0.005;
+      const lngJitter = (Math.random() - 0.5) * 0.005;
       
       waypoints.push({
         lat: lat + latJitter,

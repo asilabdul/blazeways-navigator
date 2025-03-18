@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -40,6 +39,8 @@ const Index = () => {
       console.log("Using saved location:", parsedLocation);
     } catch (error) {
       console.error('Error parsing saved location:', error);
+      // Try to get current location as fallback
+      getCurrentLocation();
     }
     
     // Display a welcome toast with basic info when the app first loads
@@ -51,6 +52,29 @@ const Index = () => {
       }
     );
   }, [navigate]);
+
+  // Get current location as a fallback
+  const getCurrentLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const currentLocation = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+          setUserLocation(currentLocation);
+          console.log("Using current location:", currentLocation);
+          
+          // Save to localStorage for future use
+          localStorage.setItem('blazeways_location', JSON.stringify(currentLocation));
+        },
+        (error) => {
+          console.error("Error getting current location:", error);
+          toast.error("Could not access your location");
+        }
+      );
+    }
+  };
 
   const handleTestSafeRoutes = () => {
     setShowSafeRoutes(true);
