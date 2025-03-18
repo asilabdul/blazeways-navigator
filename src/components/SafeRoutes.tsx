@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { 
   X, Navigation, MapPin, AlertTriangle, 
@@ -85,7 +84,7 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
         
         // Add a direction arrow for the first step
         const firstPoint = routePoints[1] || { lat: userLocation.lat + 0.01, lng: userLocation.lng };
-        mapboxService.addDirectionArrow(userLocation, firstPoint);
+        mapboxService.addDirectionArrow(userLocation, firstPoint, 'navigation-arrow');
         
         // Simulate arrival notifications
         setTimeout(() => {
