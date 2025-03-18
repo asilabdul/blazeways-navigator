@@ -41,6 +41,7 @@ class MapboxService {
   private markers: { [id: string]: mapboxgl.Marker } = {};
   private TOKEN_STORAGE_KEY = 'mapbox_token';
   private isInitialized = false;
+  private context: CanvasRenderingContext2D | null = null;
 
   constructor() {
     // Try to load token from localStorage
@@ -627,83 +628,32 @@ class MapboxService {
     if (!this.map) return;
 
     const size = 64;
-    const pulsingDot = {
-      width: size,
-      height: size,
-      data: new Uint8Array(size * size * 4),
-      
-      // When the layer is added to the map, get the rendering context for the map canvas.
-      onAdd: () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        this.context = canvas.getContext('2d');
-      },
-      
-      // Call once before every frame where the icon will be used.
-      render: () => {
-        const context = this.context;
-        if (!context) return;
-        
-        // Draw arrow shape
-        context.clearRect(0, 0, size, size);
-        context.beginPath();
-        context.moveTo(size / 2, 10);
-        context.lineTo(size - 10, size / 2);
-        context.lineTo(size / 2, size - 10);
-        context.lineTo(10, size / 2);
-        context.closePath();
-        context.fillStyle = '#3b82f6';
-        context.fill();
-        context.strokeStyle = '#ffffff';
-        context.lineWidth = 2;
-        context.stroke();
-        
-        // Update the data for the image
-        const data = context.getImageData(0, 0, size, size).data;
-        this.map.getCanvas().getContext('webgl').texImage2D(
-          this.map.getCanvas().getContext('webgl').TEXTURE_2D,
-          0,
-          this.map.getCanvas().getContext('webgl').RGBA,
-          size,
-          size,
-          0,
-          this.map.getCanvas().getContext('webgl').RGBA,
-          this.map.getCanvas().getContext('webgl').UNSIGNED_BYTE,
-          data
-        );
-        
-        return true;
-      }
-    };
     
-    // Use a simpler approach if the custom image creation doesn't work
-    try {
-      this.map.addImage('arrow', pulsingDot as any, { pixelRatio: 2 });
-    } catch (error) {
-      console.error('Failed to create custom arrow image:', error);
+    // Create a simple canvas arrow as fallback
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    this.context = canvas.getContext('2d');
+    
+    if (this.context) {
+      // Draw a simple triangle arrow
+      this.context.beginPath();
+      this.context.moveTo(size * 0.5, size * 0.2);
+      this.context.lineTo(size * 0.8, size * 0.7);
+      this.context.lineTo(size * 0.5, size * 0.6);
+      this.context.lineTo(size * 0.2, size * 0.7);
+      this.context.closePath();
+      this.context.fillStyle = '#3b82f6';
+      this.context.fill();
+      this.context.strokeStyle = '#ffffff';
+      this.context.lineWidth = 2;
+      this.context.stroke();
       
-      // Create a simple canvas arrow as fallback
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      
-      if (ctx) {
-        // Draw a simple triangle arrow
-        ctx.beginPath();
-        ctx.moveTo(size * 0.5, size * 0.2);
-        ctx.lineTo(size * 0.8, size * 0.7);
-        ctx.lineTo(size * 0.5, size * 0.6);
-        ctx.lineTo(size * 0.2, size * 0.7);
-        ctx.closePath();
-        ctx.fillStyle = '#3b82f6';
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        
-        this.map.addImage('arrow', ctx.getImageData(0, 0, size, size));
+      try {
+        // Instead of using the complex pulsing dot logic, just add the image directly
+        this.map.addImage('arrow', this.context.getImageData(0, 0, size, size));
+      } catch (error) {
+        console.error('Failed to add arrow image:', error);
       }
     }
   }
