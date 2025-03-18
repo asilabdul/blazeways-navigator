@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import { mapService, type Coordinates, type Route as RouteType } from '@/utils/mapService';
 import { fireDataService } from '@/utils/fireDataService';
+import { mapboxService } from '@/utils/mapboxService';
 
 type SafeRoutesProps = {
   userLocation: Coordinates;
@@ -23,6 +24,7 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
   const [loading, setLoading] = useState(true);
   const [selectedRoute, setSelectedRoute] = useState<string | null>(null);
   const [routeDetails, setRouteDetails] = useState<boolean>(false);
+  const [navigationActive, setNavigationActive] = useState(false);
   
   useEffect(() => {
     loadRoutes();
@@ -60,12 +62,78 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
   const handleNavigate = () => {
     const route = routes.find(r => r.id === selectedRoute);
     if (route) {
-      // In a real app, this would initiate navigation
-      toast.success('Starting navigation', {
-        description: `Following ${route.name}`,
-      });
-      onClose();
+      try {
+        // Draw the route on the map
+        const routePoints = generateRoutePoints(userLocation, route);
+        mapboxService.drawRoute(routePoints, route.id);
+        
+        // Set navigation state to active
+        setNavigationActive(true);
+        
+        // Display navigation details
+        toast.success('Navigation started', {
+          description: `Following ${route.name}`,
+          duration: 5000,
+        });
+        
+        // Close the SafeRoutes panel
+        onClose();
+        
+        // Center map on user location
+        mapboxService.setCenter(userLocation);
+        mapboxService.setZoom(15);
+        
+        // Add a direction arrow for the first step
+        const firstPoint = routePoints[1] || { lat: userLocation.lat + 0.01, lng: userLocation.lng };
+        mapboxService.addDirectionArrow(userLocation, firstPoint);
+        
+        // Simulate arrival notifications
+        setTimeout(() => {
+          toast.info('Turn right in 200 meters', { duration: 3000 });
+        }, 4000);
+        
+        setTimeout(() => {
+          toast.info('Continue straight for 1.2 km', { duration: 3000 });
+        }, 8000);
+        
+        setTimeout(() => {
+          toast.success('You are on the safest path', { 
+            description: 'Continue following the highlighted route',
+            duration: 5000
+          });
+        }, 12000);
+      } catch (error) {
+        console.error('Error starting navigation:', error);
+        toast.error('Failed to start navigation');
+      }
     }
+  };
+
+  // Generate mock route points between user location and destination
+  const generateRoutePoints = (start: Coordinates, route: RouteType): Coordinates[] => {
+    const points: Coordinates[] = [start];
+    
+    // Calculate a destination point based on route distance
+    const distanceKm = parseFloat(route.distance.replace('km', '').trim()) || 5;
+    const angle = Math.random() * Math.PI * 2;
+    
+    // Create several waypoints along the route
+    const numPoints = 6;
+    for (let i = 1; i <= numPoints; i++) {
+      const ratio = i / numPoints;
+      const distance = distanceKm * ratio;
+      const jitter = (Math.random() - 0.5) * 0.005; // Add some randomness to the path
+      
+      const latChange = (distance / 111) * Math.cos(angle) + jitter;
+      const lngChange = (distance / (111 * Math.cos(start.lat * Math.PI / 180))) * Math.sin(angle) + jitter;
+      
+      points.push({
+        lat: start.lat + latChange,
+        lng: start.lng + lngChange
+      });
+    }
+    
+    return points;
   };
 
   const getSelectedRoute = () => {

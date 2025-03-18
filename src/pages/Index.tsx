@@ -52,6 +52,22 @@ const Index = () => {
     );
   }, [navigate]);
 
+  const handleTestSafeRoutes = () => {
+    setShowSafeRoutes(true);
+    toast.info('Testing safe evacuation routes', {
+      description: 'Select a route and tap "Start Navigation" to begin test navigation',
+      duration: 5000,
+    });
+  };
+
+  const handleTestEmergency = () => {
+    setShowEmergency(true);
+    toast.warning('Testing emergency assistance', {
+      description: 'Complete the emergency form to test evacuation assistance',
+      duration: 5000,
+    });
+  };
+
   return (
     <Layout>
       <MapView initialUserLocation={userLocation} username={username} />
@@ -61,7 +77,7 @@ const Index = () => {
         <Button 
           variant="outline" 
           className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2"
-          onClick={() => setShowSafeRoutes(true)}
+          onClick={handleTestSafeRoutes}
         >
           <Navigation className="h-4 w-4" />
           <span>Test Safe Routes</span>
@@ -70,7 +86,7 @@ const Index = () => {
         <Button 
           variant="outline" 
           className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2 border-danger text-danger hover:text-danger"
-          onClick={() => setShowEmergency(true)}
+          onClick={handleTestEmergency}
         >
           <AlertTriangle className="h-4 w-4" />
           <span>Test Emergency</span>
