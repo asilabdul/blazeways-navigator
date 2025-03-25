@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from 'react';
 import { 
   Layers, Compass, AlertTriangle, 
@@ -14,6 +13,7 @@ import { fireDataService, type FireData } from '@/utils/fireDataService';
 import EmergencyPanel from './EmergencyPanel';
 import SafeRoutes from './SafeRoutes';
 import MapboxTokenInput from './MapboxTokenInput';
+import WeatherInfo, { generateMockWeather, type WeatherData } from './WeatherInfo';
 
 const timeframeOptions = [
   { value: 'current', label: 'Current' },
@@ -42,6 +42,10 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
   const [medicalPOIs, setMedicalPOIs] = useState<POI[]>([]);
   const [safeZones, setSafeZones] = useState<MapMarker[]>([]);
   const [isLoadingPOIs, setIsLoadingPOIs] = useState(false);
+  const [currentWeather, setCurrentWeather] = useState<WeatherData | null>(null);
+  const [hoveredLocationName, setHoveredLocationName] = useState<string>('');
+  const [showWeatherTooltip, setShowWeatherTooltip] = useState(false);
+  const [hoverCoordinates, setHoverCoordinates] = useState<Coordinates | null>(null);
   
   const defaultLocation: Coordinates = {
     lat: 34.052235,
@@ -87,7 +91,22 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
       loadFireData();
       fetchMedicalLocations();
       generateShelters();
+      
+      const initialWeather = generateMockWeather(userLocation.lat, userLocation.lng);
+      setCurrentWeather(initialWeather);
+      
+      const map = mapboxService.getMap();
+      if (map) {
+        map.on('mousemove', handleMapMouseMove);
+      }
     }
+    
+    return () => {
+      const map = mapboxService.getMap();
+      if (map) {
+        map.off('mousemove', handleMapMouseMove);
+      }
+    };
   }, [mapLoaded, userLocation]);
 
   useEffect(() => {
@@ -160,8 +179,6 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
       setIsLoadingPOIs(true);
       console.log('Fetching medical locations near:', userLocation);
       
-      // Generate random hospital locations if the API doesn't return any
-      // This ensures we always have some medical facilities displayed
       const mockHospitals = generateMockHospitals(userLocation, 5);
       const hospitalMarkers: MapMarker[] = mockHospitals.map(hospital => ({
         id: hospital.id,
@@ -177,14 +194,12 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
       setMedicalPOIs(mockHospitals);
       setHospitals(hospitalMarkers);
       
-      // Try to fetch actual POIs from Mapbox
       const fetchedHospitals = await mapboxService.fetchPOIs('hospital', userLocation, 20);
       const fetchedClinics = await mapboxService.fetchPOIs('medical clinic', userLocation, 20);
       
       const allMedicalPOIs = [...fetchedHospitals, ...fetchedClinics];
       console.log('API returned medical POIs:', allMedicalPOIs.length);
       
-      // If we got real data, use it instead of the mock data
       if (allMedicalPOIs.length > 0) {
         const uniquePOIs = allMedicalPOIs.filter((poi, index, self) => 
           index === self.findIndex(p => p.coordinates.lat === poi.coordinates.lat && 
@@ -206,15 +221,13 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         
         setHospitals(realHospitalMarkers);
         
-        // Remove mock markers
         mockHospitals.forEach(hospital => {
           mapboxService.removeMarker(hospital.id);
         });
         
-        hospitalMarkers.length = 0; // Clear the array
+        hospitalMarkers.length = 0;
       }
       
-      // Make sure we're using either real data or mock data
       const markersToShow = hospitalMarkers.length > 0 ? hospitalMarkers : mockHospitals.map(h => ({
         id: h.id,
         type: 'hospital' as const,
@@ -523,6 +536,55 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
     setHasMapboxToken(true);
   };
 
+  const handleMapMouseMove = (e: mapboxgl.MapMouseEvent) => {
+    if (!mapLoaded) return;
+    
+    const now = Date.now();
+    if (now - (window as any).lastWeatherUpdate < 200) return;
+    (window as any).lastWeatherUpdate = now;
+    
+    const coordinates = {
+      lat: e.lngLat.lat,
+      lng: e.lngLat.lng
+    };
+    
+    setHoverCoordinates(coordinates);
+    
+    const distance = calculateDistance(userLocation!, coordinates);
+    const bearing = calculateBearing(userLocation!, coordinates);
+    const cardinalDirection = getCardinalDirection(bearing);
+    
+    if (distance < 1) {
+      setHoveredLocationName('Current Area');
+    } else {
+      setHoveredLocationName(`${distance.toFixed(1)}km ${cardinalDirection}`);
+    }
+    
+    const weather = generateMockWeather(coordinates.lat, coordinates.lng);
+    setCurrentWeather(weather);
+    setShowWeatherTooltip(true);
+  };
+
+  const calculateBearing = (point1: Coordinates, point2: Coordinates): number => {
+    const startLat = point1.lat * Math.PI / 180;
+    const startLng = point1.lng * Math.PI / 180;
+    const destLat = point2.lat * Math.PI / 180;
+    const destLng = point2.lng * Math.PI / 180;
+    
+    const y = Math.sin(destLng - startLng) * Math.cos(destLat);
+    const x = Math.cos(startLat) * Math.sin(destLat) -
+              Math.sin(startLat) * Math.cos(destLat) * Math.cos(destLng - startLng);
+    let bearing = Math.atan2(y, x) * 180 / Math.PI;
+    bearing = (bearing + 360) % 360;
+    
+    return bearing;
+  };
+
+  const getCardinalDirection = (bearing: number): string => {
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW', 'N'];
+    return directions[Math.round(bearing / 45)];
+  };
+
   return (
     <div className="relative w-full h-[calc(100vh-4rem)] bg-muted/30">
       {!hasMapboxToken && <MapboxTokenInput onTokenSet={handleTokenSet} />}
@@ -538,6 +600,22 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
           </div>
         )}
       </div>
+      
+      {mapLoaded && showWeatherTooltip && currentWeather && hoverCoordinates && (
+        <div className="absolute top-2 left-1/2 transform -translate-x-1/2 z-20">
+          <div className="bg-white/90 backdrop-blur-sm p-3 rounded-lg shadow-lg">
+            <WeatherInfo 
+              data={currentWeather} 
+              locationName={hoveredLocationName} 
+              displayMode="hover-card" 
+            >
+              <div className="p-2 cursor-default">
+                <span className="text-sm font-medium">{hoveredLocationName} Weather</span>
+              </div>
+            </WeatherInfo>
+          </div>
+        </div>
+      )}
       
       {mapLoaded && (
         <div className="absolute top-20 right-4 flex flex-col gap-2 z-10">
@@ -667,6 +745,16 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
                   <div className="animate-spin w-3 h-3 border-2 border-current border-t-transparent rounded-full"></div>
                 </div>
                 <span>Loading medical locations...</span>
+              </div>
+            )}
+            
+            {currentWeather && (
+              <div className="flex items-center gap-2 pt-1 border-t border-gray-200">
+                {currentWeather.condition === 'sunny' && <Sun className="h-3 w-3 text-amber-500" />}
+                {currentWeather.condition === 'partly-cloudy' && <CloudSun className="h-3 w-3 text-blue-400" />}
+                {currentWeather.condition === 'cloudy' && <Cloud className="h-3 w-3 text-gray-400" />}
+                {currentWeather.condition === 'rainy' && <CloudRain className="h-3 w-3 text-blue-500" />}
+                <span>Weather Conditions</span>
               </div>
             )}
           </div>
