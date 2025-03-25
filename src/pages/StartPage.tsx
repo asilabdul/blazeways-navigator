@@ -50,6 +50,12 @@ const StartPage = () => {
       }
     }
     
+    // Check for saved username
+    const savedUsername = localStorage.getItem('blazeways_username');
+    if (savedUsername) {
+      setUsername(savedUsername);
+    }
+    
     return () => {
       mapboxService.cleanup();
     };
@@ -124,6 +130,13 @@ const StartPage = () => {
     // Save user data to localStorage
     localStorage.setItem('blazeways_username', username);
     localStorage.setItem('blazeways_location', JSON.stringify(selectedLocation));
+    localStorage.setItem('mapbox_token', mapboxService.getToken() || '');
+    
+    console.log('Saved configuration:', {
+      username,
+      location: selectedLocation,
+      token: !!mapboxService.getToken()
+    });
     
     toast.success('Welcome to BlazeWays, ' + username);
     

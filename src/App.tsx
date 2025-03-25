@@ -17,7 +17,7 @@ const queryClient = new QueryClient();
 
 const App = () => {
   const [isUserConfigured, setIsUserConfigured] = useState(false);
-  const [hasMapboxToken, setHasMapboxToken] = useState(!!mapboxService.getToken());
+  const [isLoading, setIsLoading] = useState(true);
   
   useEffect(() => {
     // Check if user has already configured their username and location
@@ -27,11 +27,22 @@ const App = () => {
     
     if (mapboxToken) {
       mapboxService.setToken(mapboxToken);
-      setHasMapboxToken(true);
     }
     
-    setIsUserConfigured(!!(username && location && hasMapboxToken));
-  }, [hasMapboxToken]);
+    console.log("Checking configuration:", { 
+      username: !!username, 
+      location: !!location, 
+      mapboxToken: !!mapboxToken 
+    });
+    
+    setIsUserConfigured(!!(username && location && mapboxToken));
+    setIsLoading(false);
+  }, []);
+
+  // While checking configuration, show nothing
+  if (isLoading) {
+    return null;
+  }
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -9,6 +8,7 @@ import { Navigation, AlertTriangle, MessageCircle, MapPin } from "lucide-react";
 import SafeRoutes from '@/components/SafeRoutes';
 import EmergencyPanel from '@/components/EmergencyPanel';
 import ChatPanel from '@/components/ChatPanel';
+import { mapboxService } from '@/utils/mapboxService';
 
 const Index = () => {
   const [showSafeRoutes, setShowSafeRoutes] = useState(false);
@@ -22,14 +22,18 @@ const Index = () => {
   const navigate = useNavigate();
   
   useEffect(() => {
-    // Get user data from localStorage
     const storedUsername = localStorage.getItem('blazeways_username');
     const storedLocation = localStorage.getItem('blazeways_location');
+    const mapboxToken = localStorage.getItem('mapbox_token');
     
-    // If user data is not set, redirect to start page
-    if (!storedUsername || !storedLocation) {
+    if (!storedUsername || !storedLocation || !mapboxToken) {
+      console.log('Missing required user data, redirecting to start page');
       navigate('/start');
       return;
+    }
+    
+    if (mapboxToken) {
+      mapboxService.setToken(mapboxToken);
     }
     
     setUsername(storedUsername);
@@ -40,11 +44,9 @@ const Index = () => {
       console.log("Using saved location:", parsedLocation);
     } catch (error) {
       console.error('Error parsing saved location:', error);
-      // Try to get current location as fallback
       getCurrentLocation();
     }
     
-    // Display a welcome toast with basic info when the app first loads
     toast.info(
       `Welcome, ${storedUsername}`,
       {
@@ -54,7 +56,6 @@ const Index = () => {
     );
   }, [navigate]);
 
-  // Get current location as a fallback
   const getCurrentLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
@@ -66,7 +67,6 @@ const Index = () => {
           setUserLocation(currentLocation);
           console.log("Using current location:", currentLocation);
           
-          // Save to localStorage for future use
           localStorage.setItem('blazeways_location', JSON.stringify(currentLocation));
         },
         (error) => {
@@ -101,7 +101,6 @@ const Index = () => {
     <Layout>
       <MapView initialUserLocation={userLocation} username={username} />
       
-      {/* Quick access buttons */}
       <div className="fixed bottom-4 right-4 z-20 flex flex-col gap-2">
         <Button 
           variant="outline" 
