@@ -1,10 +1,11 @@
+
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import MapView from '@/components/MapView';
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Navigation, AlertTriangle, MessageCircle } from "lucide-react";
+import { Navigation, AlertTriangle, MessageCircle, MapPin } from "lucide-react";
 import SafeRoutes from '@/components/SafeRoutes';
 import EmergencyPanel from '@/components/EmergencyPanel';
 import ChatPanel from '@/components/ChatPanel';
@@ -92,12 +93,25 @@ const Index = () => {
     });
   };
 
+  const handleChangeLocation = () => {
+    navigate('/start');
+  };
+
   return (
     <Layout>
       <MapView initialUserLocation={userLocation} username={username} />
       
       {/* Quick access buttons */}
       <div className="fixed bottom-4 right-4 z-20 flex flex-col gap-2">
+        <Button 
+          variant="outline" 
+          className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2"
+          onClick={handleChangeLocation}
+        >
+          <MapPin className="h-4 w-4" />
+          <span>Change Location</span>
+        </Button>
+        
         <Button 
           variant="outline" 
           className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2"

@@ -8,7 +8,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { MapPin, User, ArrowRight } from 'lucide-react';
+import { MapPin, User, ArrowRight, Search, Locate } from 'lucide-react';
 import { mapboxService, type Coordinates } from '@/utils/mapboxService';
 import MapboxTokenInput from '@/components/MapboxTokenInput';
 
@@ -17,6 +17,9 @@ const StartPage = () => {
   const [selectedLocation, setSelectedLocation] = useState<Coordinates | null>(null);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   const [hasMapboxToken, setHasMapboxToken] = useState(!!mapboxService.getToken());
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+  
   const mapRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   
@@ -31,28 +34,21 @@ const StartPage = () => {
       initializeMap();
     }
     
-    // Try to get the user's actual location
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const userCoords = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        };
-        setSelectedLocation(userCoords);
+    // Check for saved location first
+    const savedLocation = localStorage.getItem('blazeways_location');
+    if (savedLocation) {
+      try {
+        const parsedLocation = JSON.parse(savedLocation);
+        setSelectedLocation(parsedLocation);
         
         if (isMapLoaded) {
-          mapboxService.setCenter(userCoords);
-          updateLocationMarker(userCoords);
+          mapboxService.setCenter(parsedLocation);
+          updateLocationMarker(parsedLocation);
         }
-        
-        toast.success('Location detected');
-      },
-      (error) => {
-        console.error('Error getting user location:', error);
-        toast.error('Could not detect your location, please select manually');
-        setSelectedLocation(defaultLocation);
+      } catch (error) {
+        console.error('Error parsing saved location:', error);
       }
-    );
+    }
     
     return () => {
       mapboxService.cleanup();
@@ -81,6 +77,10 @@ const StartPage = () => {
         // If we already have a location, show it
         if (selectedLocation) {
           updateLocationMarker(selectedLocation);
+        } else {
+          // Set to default location if nothing is selected yet
+          setSelectedLocation(defaultLocation);
+          updateLocationMarker(defaultLocation);
         }
       } else {
         toast.error('Failed to load map. Please check your token.');
@@ -138,6 +138,77 @@ const StartPage = () => {
     }
   };
   
+  const handleDetectLocation = () => {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const userCoords = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude
+        };
+        setSelectedLocation(userCoords);
+        
+        if (isMapLoaded) {
+          mapboxService.setCenter(userCoords);
+          updateLocationMarker(userCoords);
+        }
+        
+        toast.success('Location detected');
+      },
+      (error) => {
+        console.error('Error getting user location:', error);
+        toast.error('Could not detect your location, please select manually');
+      }
+    );
+  };
+  
+  const handleSearchLocation = async () => {
+    if (!searchQuery.trim()) {
+      toast.error('Please enter a location to search');
+      return;
+    }
+    
+    setIsSearching(true);
+    try {
+      const token = mapboxService.getToken();
+      if (!token) {
+        toast.error('Mapbox token not found');
+        return;
+      }
+      
+      // Use the Mapbox Geocoding API to search for the location
+      const response = await fetch(
+        `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(searchQuery)}.json?access_token=${token}&limit=1`
+      );
+      
+      if (!response.ok) {
+        throw new Error('Location search failed');
+      }
+      
+      const data = await response.json();
+      
+      if (data.features && data.features.length > 0) {
+        const [lng, lat] = data.features[0].center;
+        const coords = { lat, lng };
+        
+        setSelectedLocation(coords);
+        
+        if (isMapLoaded) {
+          mapboxService.setCenter(coords);
+          updateLocationMarker(coords);
+        }
+        
+        toast.success(`Location found: ${data.features[0].place_name}`);
+      } else {
+        toast.error('No locations found. Try a different search term.');
+      }
+    } catch (error) {
+      console.error('Location search error:', error);
+      toast.error('Failed to search for location');
+    } finally {
+      setIsSearching(false);
+    }
+  };
+  
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex flex-col">
       <header className="p-4 text-center">
@@ -179,8 +250,46 @@ const StartPage = () => {
                 />
               </div>
               
-              <div className="space-y-2">
-                <Label htmlFor="location">Your Location</Label>
+              <div className="space-y-4">
+                <Label>Your Location</Label>
+                
+                {/* Location search */}
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Search for a location"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="flex-1"
+                  />
+                  <Button 
+                    type="button" 
+                    onClick={handleSearchLocation}
+                    variant="outline"
+                    disabled={isSearching || !searchQuery.trim()}
+                  >
+                    {isSearching ? (
+                      <div className="animate-spin h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
+                    ) : (
+                      <Search className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+                
+                {/* Use current location button */}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full gap-2"
+                  onClick={handleDetectLocation}
+                >
+                  <Locate className="h-4 w-4" />
+                  <span>Use My Current Location</span>
+                </Button>
+                
+                <div className="text-xs text-muted-foreground text-center">
+                  You can also click anywhere on the map to set your location
+                </div>
+                
                 <div className="p-4 border border-input rounded-md bg-muted/20">
                   {selectedLocation ? (
                     <div>
@@ -200,7 +309,7 @@ const StartPage = () => {
                   ) : (
                     <div className="text-center py-4">
                       <MapPin className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                      <p className="text-muted-foreground">Click on the map to select your location</p>
+                      <p className="text-muted-foreground">No location selected yet</p>
                     </div>
                   )}
                 </div>
@@ -223,4 +332,3 @@ const StartPage = () => {
 };
 
 export default StartPage;
-
