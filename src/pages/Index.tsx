@@ -4,11 +4,18 @@ import Layout from '@/components/Layout';
 import MapView from '@/components/MapView';
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Navigation, AlertTriangle, MessageCircle, MapPin } from "lucide-react";
+import { Navigation, AlertTriangle, MessageCircle, MapPin, Menu } from "lucide-react";
 import SafeRoutes from '@/components/SafeRoutes';
 import EmergencyPanel from '@/components/EmergencyPanel';
 import ChatPanel from '@/components/ChatPanel';
 import { mapboxService } from '@/utils/mapboxService';
+import { 
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger 
+} from "@/components/ui/dropdown-menu";
+import { useIsMobile } from '@/hooks/use-mobile';
 
 const Index = () => {
   const [showSafeRoutes, setShowSafeRoutes] = useState(false);
@@ -20,6 +27,7 @@ const Index = () => {
   });
   const [username, setUsername] = useState<string>('User');
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   
   useEffect(() => {
     const storedUsername = localStorage.getItem('blazeways_username');
@@ -101,43 +109,77 @@ const Index = () => {
     <Layout>
       <MapView initialUserLocation={userLocation} username={username} />
       
-      <div className="fixed bottom-4 right-4 z-20 flex flex-col gap-2">
-        <Button 
-          variant="outline" 
-          className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2"
-          onClick={handleChangeLocation}
-        >
-          <MapPin className="h-4 w-4" />
-          <span>Change Location</span>
-        </Button>
-        
-        <Button 
-          variant="outline" 
-          className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2"
-          onClick={handleTestSafeRoutes}
-        >
-          <Navigation className="h-4 w-4" />
-          <span>Test Safe Routes</span>
-        </Button>
-        
-        <Button 
-          variant="outline" 
-          className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2 border-danger text-danger hover:text-danger"
-          onClick={handleTestEmergency}
-        >
-          <AlertTriangle className="h-4 w-4" />
-          <span>Test Emergency</span>
-        </Button>
-        
-        <Button 
-          variant="outline" 
-          className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2 border-primary text-primary hover:text-primary"
-          onClick={() => setShowChat(true)}
-        >
-          <MessageCircle className="h-4 w-4" />
-          <span>Open Chat</span>
-        </Button>
-      </div>
+      {isMobile ? (
+        <div className="fixed bottom-4 right-4 z-20">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                variant="secondary" 
+                size="icon" 
+                className="h-12 w-12 rounded-full shadow-lg bg-white/80 backdrop-blur-sm hover:bg-white"
+              >
+                <Menu className="h-5 w-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onClick={handleChangeLocation} className="cursor-pointer">
+                <MapPin className="mr-2 h-4 w-4" />
+                <span>Change Location</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleTestSafeRoutes} className="cursor-pointer">
+                <Navigation className="mr-2 h-4 w-4" />
+                <span>Test Safe Routes</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleTestEmergency} className="cursor-pointer text-danger">
+                <AlertTriangle className="mr-2 h-4 w-4" />
+                <span>Test Emergency</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setShowChat(true)} className="cursor-pointer text-primary">
+                <MessageCircle className="mr-2 h-4 w-4" />
+                <span>Open Chat</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ) : (
+        <div className="fixed bottom-4 right-4 z-20 flex flex-col gap-2">
+          <Button 
+            variant="outline" 
+            className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2"
+            onClick={handleChangeLocation}
+          >
+            <MapPin className="h-4 w-4" />
+            <span>Change Location</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2"
+            onClick={handleTestSafeRoutes}
+          >
+            <Navigation className="h-4 w-4" />
+            <span>Test Safe Routes</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2 border-danger text-danger hover:text-danger"
+            onClick={handleTestEmergency}
+          >
+            <AlertTriangle className="h-4 w-4" />
+            <span>Test Emergency</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2 border-primary text-primary hover:text-primary"
+            onClick={() => setShowChat(true)}
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span>Open Chat</span>
+          </Button>
+        </div>
+      )}
       
       {showSafeRoutes && (
         <SafeRoutes
