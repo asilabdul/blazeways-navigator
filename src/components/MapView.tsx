@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { 
   Layers, Compass, AlertTriangle, 
-  Navigation, LocateFixed, Flame, Shield, MapPin, Hospital 
+  Navigation, LocateFixed, Flame, Shield, MapPin, Hospital,
+  Sun, CloudSun, Cloud, CloudRain
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -46,6 +47,9 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
   const [hoveredLocationName, setHoveredLocationName] = useState<string>('');
   const [showWeatherTooltip, setShowWeatherTooltip] = useState(false);
   const [hoverCoordinates, setHoverCoordinates] = useState<Coordinates | null>(null);
+  const [isLegendVisible, setIsLegendVisible] = useState(false);
+  const [isLegendHovered, setIsLegendHovered] = useState(false);
+  const legendRef = useRef<HTMLDivElement>(null);
   
   const defaultLocation: Coordinates = {
     lat: 34.052235,
@@ -585,6 +589,24 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
     return directions[Math.round(bearing / 45)];
   };
 
+  const toggleLegend = () => {
+    setIsLegendVisible(!isLegendVisible);
+  };
+
+  useEffect(() => {
+    // Close legend when clicking outside
+    const handleClickOutside = (event: MouseEvent) => {
+      if (legendRef.current && !legendRef.current.contains(event.target as Node) && isLegendVisible) {
+        setIsLegendVisible(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isLegendVisible]);
+
   return (
     <div className="relative w-full h-[calc(100vh-4rem)] bg-muted/30">
       {!hasMapboxToken && <MapboxTokenInput onTokenSet={handleTokenSet} />}
@@ -645,6 +667,18 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
           >
             <Compass className="h-5 w-5" />
             <span className="sr-only">Compass</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            size="icon" 
+            className={`map-controls hover-lift bg-white/80 backdrop-blur-sm hover:bg-white ${isLegendVisible ? 'bg-primary/10 text-primary' : ''}`}
+            onClick={toggleLegend}
+            onMouseEnter={() => setIsLegendHovered(true)}
+            onMouseLeave={() => setIsLegendHovered(false)}
+          >
+            <Flame className="h-5 w-5" />
+            <span className="sr-only">Map Legend</span>
           </Button>
         </div>
       )}
@@ -708,8 +742,13 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         />
       )}
       
-      {mapLoaded && (
-        <div className="absolute top-20 left-4 bg-white/80 backdrop-blur-sm p-3 rounded-lg shadow-md z-10">
+      {mapLoaded && (isLegendVisible || isLegendHovered) && (
+        <div 
+          ref={legendRef}
+          className="absolute top-20 left-4 bg-white/80 backdrop-blur-sm p-3 rounded-lg shadow-md z-10 transition-opacity duration-200"
+          onMouseEnter={() => setIsLegendHovered(true)}
+          onMouseLeave={() => setIsLegendHovered(false)}
+        >
           <h3 className="text-sm font-medium mb-2 flex items-center gap-1">
             <Flame className="h-4 w-4 text-red-500" />
             <span>Map Legend</span>
@@ -753,15 +792,4 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
                 {currentWeather.condition === 'sunny' && <Sun className="h-3 w-3 text-amber-500" />}
                 {currentWeather.condition === 'partly-cloudy' && <CloudSun className="h-3 w-3 text-blue-400" />}
                 {currentWeather.condition === 'cloudy' && <Cloud className="h-3 w-3 text-gray-400" />}
-                {currentWeather.condition === 'rainy' && <CloudRain className="h-3 w-3 text-blue-500" />}
-                <span>Weather Conditions</span>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-export default MapView;
+                {currentWeather.condition === 'rainy' && <CloudRain className="h
