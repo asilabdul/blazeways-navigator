@@ -101,7 +101,6 @@ class MapboxService {
 
         this.map.on('load', () => {
           this.isInitialized = true;
-          this.addControls();
           console.log('MapBox initialized successfully');
           resolve(true);
         });
@@ -125,28 +124,14 @@ class MapboxService {
   }
 
   /**
-   * Add map controls
+   * Add map controls - modified to allow custom control configuration
    */
-  private addControls(): void {
+  addControls(): void {
     if (!this.map) return;
 
-    // Add navigation controls (zoom, rotation)
-    this.map.addControl(
-      new mapboxgl.NavigationControl(),
-      'top-right'
-    );
-
-    // Add geolocate control
-    this.map.addControl(
-      new mapboxgl.GeolocateControl({
-        positionOptions: {
-          enableHighAccuracy: true
-        },
-        trackUserLocation: true,
-        showUserHeading: true
-      }),
-      'top-right'
-    );
+    // Add navigation controls (zoom, rotation) - we're not using this by default anymore
+    // Controls are added manually in the MapView component
+    console.log('Controls can be added manually');
   }
 
   /**

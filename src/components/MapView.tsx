@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from 'react';
 import { 
   Layers, AlertTriangle, 
@@ -131,7 +130,9 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
       if (mapRef.current && userLocation) {
         const success = await mapboxService.initializeMap(mapRef.current, {
           center: [userLocation.lng, userLocation.lat],
-          zoom: 11
+          zoom: 11,
+          attributionControl: false,
+          navigationControl: false
         });
         
         if (success) {
@@ -601,7 +602,6 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
   };
 
   useEffect(() => {
-    // Close legend when clicking outside
     const handleClickOutside = (event: MouseEvent) => {
       if (legendRef.current && !legendRef.current.contains(event.target as Node) && isLegendVisible) {
         setIsLegendVisible(false);
@@ -630,7 +630,6 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         )}
       </div>
       
-      {/* Weather tooltip - Made smaller and less obstructive */}
       {mapLoaded && showWeatherTooltip && currentWeather && hoverCoordinates && (
         <div className="absolute top-2 left-4 z-20">
           <div className="bg-white/80 backdrop-blur-sm p-2 rounded-lg shadow-lg text-xs">
@@ -667,8 +666,6 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
             <span className="sr-only">Layers</span>
           </Button>
           
-          {/* Removed Compass button */}
-          
           <Button 
             variant="outline" 
             size="icon" 
@@ -683,9 +680,8 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         </div>
       )}
       
-      {/* Replace the full prediction panel with a dropdown */}
       {mapLoaded && (
-        <div className="absolute bottom-32 left-4 z-10">
+        <div className="absolute bottom-32 left-1/2 transform -translate-x-1/2 z-10">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button 
@@ -697,7 +693,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
                 <ChevronDown className="h-4 w-4 ml-2" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuContent align="center" className="w-48">
               {timeframeOptions.map(option => (
                 <DropdownMenuItem
                   key={option.value}
@@ -807,3 +803,4 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
 };
 
 export default MapView;
+
