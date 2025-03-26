@@ -1,14 +1,20 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { 
-  Layers, Compass, AlertTriangle, 
-  Navigation, LocateFixed, Flame, Shield, MapPin, Hospital,
-  Sun, CloudSun, Cloud, CloudRain
+  Layers, AlertTriangle, 
+  Navigation, LocateFixed, Flame, MapPin, Hospital,
+  Sun, CloudSun, Cloud, CloudRain, ChevronDown
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import 'mapbox-gl/dist/mapbox-gl.css';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuItem
+} from "@/components/ui/dropdown-menu";
 
 import { mapboxService, type Coordinates, type MapMarker, type POI } from '@/utils/mapboxService';
 import { fireDataService, type FireData } from '@/utils/fireDataService';
@@ -624,18 +630,18 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         )}
       </div>
       
+      {/* Weather tooltip - Made smaller and less obstructive */}
       {mapLoaded && showWeatherTooltip && currentWeather && hoverCoordinates && (
-        <div className="absolute top-2 left-1/2 transform -translate-x-1/2 z-20">
-          <div className="bg-white/90 backdrop-blur-sm p-3 rounded-lg shadow-lg">
-            <WeatherInfo 
-              data={currentWeather} 
-              locationName={hoveredLocationName} 
-              displayMode="hover-card" 
-            >
-              <div className="p-2 cursor-default">
-                <span className="text-sm font-medium">{hoveredLocationName} Weather</span>
-              </div>
-            </WeatherInfo>
+        <div className="absolute top-2 left-4 z-20">
+          <div className="bg-white/80 backdrop-blur-sm p-2 rounded-lg shadow-lg text-xs">
+            <div className="flex items-center gap-2">
+              {currentWeather.condition === 'sunny' && <Sun className="h-3 w-3 text-amber-500" />}
+              {currentWeather.condition === 'partly-cloudy' && <CloudSun className="h-3 w-3 text-blue-400" />}
+              {currentWeather.condition === 'cloudy' && <Cloud className="h-3 w-3 text-gray-400" />}
+              {currentWeather.condition === 'rainy' && <CloudRain className="h-3 w-3 text-blue-500" />}
+              <span className="font-medium">{hoveredLocationName}</span>
+              <span>{currentWeather.temperature.toFixed(1)}°C</span>
+            </div>
           </div>
         </div>
       )}
@@ -661,14 +667,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
             <span className="sr-only">Layers</span>
           </Button>
           
-          <Button 
-            variant="outline" 
-            size="icon" 
-            className="map-controls hover-lift bg-white/80 backdrop-blur-sm hover:bg-white"
-          >
-            <Compass className="h-5 w-5" />
-            <span className="sr-only">Compass</span>
-          </Button>
+          {/* Removed Compass button */}
           
           <Button 
             variant="outline" 
@@ -684,31 +683,34 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         </div>
       )}
       
-      <div className="absolute bottom-32 left-1/2 transform -translate-x-1/2 glass-panel py-3 px-4 w-11/12 max-w-md bg-white/80 backdrop-blur-md rounded-lg shadow-lg">
-        <div className="mb-2 flex justify-between items-center">
-          <h3 className="text-sm font-medium">Fire Spread Prediction</h3>
-          <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
-            {selectedTimeframe === 'current' ? 'Current' : selectedTimeframe}
-          </span>
-        </div>
-        <Tabs 
-          value={selectedTimeframe} 
-          onValueChange={setSelectedTimeframe}
-          className="w-full"
-        >
-          <TabsList className="grid grid-cols-5 h-9">
-            {timeframeOptions.map(option => (
-              <TabsTrigger 
-                key={option.value} 
-                value={option.value}
-                className="text-xs h-7"
+      {/* Replace the full prediction panel with a dropdown */}
+      {mapLoaded && (
+        <div className="absolute bottom-32 left-4 z-10">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                variant="outline" 
+                className="bg-white/90 backdrop-blur-sm hover:bg-white flex items-center gap-2"
               >
-                {option.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
+                <Flame className="h-4 w-4 text-fire" />
+                <span>Fire Prediction: {selectedTimeframe === 'current' ? 'Current' : selectedTimeframe}</span>
+                <ChevronDown className="h-4 w-4 ml-2" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-48">
+              {timeframeOptions.map(option => (
+                <DropdownMenuItem
+                  key={option.value}
+                  className={`cursor-pointer ${selectedTimeframe === option.value ? 'bg-primary/10 font-medium' : ''}`}
+                  onClick={() => handleTimeframeChange(option.value)}
+                >
+                  {option.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
       
       <div className="absolute bottom-12 left-1/2 transform -translate-x-1/2 flex gap-3 w-11/12 max-w-md">
         <Button 
