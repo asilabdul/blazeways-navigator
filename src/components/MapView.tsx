@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from 'react';
 import { 
   Layers, Compass, AlertTriangle, 
@@ -792,4 +793,15 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
                 {currentWeather.condition === 'sunny' && <Sun className="h-3 w-3 text-amber-500" />}
                 {currentWeather.condition === 'partly-cloudy' && <CloudSun className="h-3 w-3 text-blue-400" />}
                 {currentWeather.condition === 'cloudy' && <Cloud className="h-3 w-3 text-gray-400" />}
-                {currentWeather.condition === 'rainy' && <CloudRain className="h
+                {currentWeather.condition === 'rainy' && <CloudRain className="h-3 w-3 text-blue-500" />}
+                <span>Weather Conditions</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default MapView;
