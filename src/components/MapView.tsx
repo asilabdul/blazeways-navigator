@@ -679,7 +679,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         </div>
       )}
       
-      <div className="absolute bottom-24 left-1/2 transform -translate-x-1/2 flex flex-col gap-3 w-11/12 max-w-md">
+      <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex flex-col gap-3 w-11/12 max-w-md">
         <div className="flex justify-center mb-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -802,4 +802,3 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
 };
 
 export default MapView;
-

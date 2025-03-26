@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -110,7 +111,7 @@ const Index = () => {
       <MapView initialUserLocation={userLocation} username={username} />
       
       {isMobile ? (
-        <div className="fixed bottom-4 right-4 z-20">
+        <div className="fixed bottom-2 right-4 z-20">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button 
@@ -142,7 +143,7 @@ const Index = () => {
           </DropdownMenu>
         </div>
       ) : (
-        <div className="fixed bottom-4 right-4 z-20 flex flex-col gap-2">
+        <div className="fixed bottom-2 right-4 z-20 flex flex-col gap-2">
           <Button 
             variant="outline" 
             className="bg-white/80 backdrop-blur-sm hover:bg-white gap-2"

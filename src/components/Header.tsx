@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Flame, AlertOctagon, MapPin, Menu, X } from 'lucide-react';
 import { Button } from "@/components/ui/button";
