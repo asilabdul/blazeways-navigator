@@ -41,11 +41,11 @@ const Header = () => {
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         isScrolled 
           ? 'bg-white/90 dark:bg-gray-900/90 backdrop-blur-md shadow-md py-2' 
-          : 'bg-transparent py-4'
+          : 'bg-transparent py-3'
       }`}
     >
       <div className="container max-w-7xl mx-auto px-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 -mt-1">
           <Flame className="w-8 h-8 text-fire animate-pulse-opacity" />
           <div className="flex flex-col">
             <h1 className="text-xl font-semibold tracking-tight">

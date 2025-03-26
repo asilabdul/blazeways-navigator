@@ -131,8 +131,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         const success = await mapboxService.initializeMap(mapRef.current, {
           center: [userLocation.lng, userLocation.lat],
           zoom: 11,
-          attributionControl: false,
-          navigationControl: false
+          attributionControl: false
         });
         
         if (success) {
@@ -680,8 +679,8 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         </div>
       )}
       
-      {mapLoaded && (
-        <div className="absolute bottom-32 left-1/2 transform -translate-x-1/2 z-10">
+      <div className="absolute bottom-24 left-1/2 transform -translate-x-1/2 flex flex-col gap-3 w-11/12 max-w-md">
+        <div className="flex justify-center mb-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button 
@@ -706,25 +705,25 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      )}
-      
-      <div className="absolute bottom-12 left-1/2 transform -translate-x-1/2 flex gap-3 w-11/12 max-w-md">
-        <Button 
-          className="flex-1 bg-fire hover:bg-fire-dark text-white gap-2 hover-lift"
-          onClick={() => setIsEmergencyMode(true)}
-        >
-          <AlertTriangle className="h-4 w-4" />
-          <span>Request Evacuation</span>
-        </Button>
         
-        <Button 
-          variant="outline" 
-          className="flex-1 border-safe text-safe hover:text-safe-foreground hover:bg-safe gap-2 hover-lift bg-white/80 backdrop-blur-sm"
-          onClick={() => setShowSafeRoutes(true)}
-        >
-          <Navigation className="h-4 w-4" />
-          <span>Safe Routes</span>
-        </Button>
+        <div className="flex gap-3">
+          <Button 
+            className="flex-1 bg-fire hover:bg-fire-dark text-white gap-2 hover-lift"
+            onClick={() => setIsEmergencyMode(true)}
+          >
+            <AlertTriangle className="h-4 w-4" />
+            <span>Request Evacuation</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="flex-1 border-safe text-safe hover:text-safe-foreground hover:bg-safe gap-2 hover-lift bg-white/80 backdrop-blur-sm"
+            onClick={() => setShowSafeRoutes(true)}
+          >
+            <Navigation className="h-4 w-4" />
+            <span>Safe Routes</span>
+          </Button>
+        </div>
       </div>
       
       {isEmergencyMode && userLocation && (
