@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from 'react';
 import { 
   Layers, AlertTriangle, 
@@ -770,4 +771,55 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 flex items-center justify-center">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#2ecc40" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M2 20h8a4 4 0 0 1 4-4 4 4 0 0 1 4 4
+                  <path d="M21 12V7H5v14h11c0-3.28 2-6 5-6Z"/>
+                </svg>
+              </div>
+              <span>Safe Zone</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#0074d9" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M8 9h8m-4-4v8m-6 3h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2z"/>
+                </svg>
+              </div>
+              <span>Hospital</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#f39c12" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2 2 7l10 5 10-5-10-5Z M2 17l10 5 10-5M2 12l10 5 10-5"/>
+                </svg>
+              </div>
+              <span>Shelter</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#3498db" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <circle cx="12" cy="12" r="4"/>
+                </svg>
+              </div>
+              <span>Your Location</span>
+            </div>
+            <div className="pt-1 mt-1 border-t border-gray-200">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 bg-red-600/80 rounded-sm"></div>
+                <span>Current Fire Area</span>
+              </div>
+              <div className="flex items-center gap-2 mt-1">
+                <div className="w-4 h-4 bg-orange-400/50 rounded-sm"></div>
+                <span>Predicted Spread</span>
+              </div>
+              <div className="flex items-center gap-2 mt-1">
+                <div className="w-4 h-4 bg-amber-300/30 rounded-sm"></div>
+                <span>Affected Area</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default MapView;
