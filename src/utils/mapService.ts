@@ -75,15 +75,18 @@ class MapService {
     const routes: Route[] = shelters.map((shelter, index) => {
       const distance = this.calculateDistanceBetween(from, shelter);
       const distanceKm = (distance / 1000).toFixed(1);
-      const duration = this.estimateDrivingTime(distance);
+      // Add some variation to make it more realistic (roads are rarely direct)
+      const roadFactor = 1.2 + Math.random() * 0.3; // Roads are typically 20-50% longer than direct paths
+      const adjustedDistanceKm = (distance * roadFactor / 1000).toFixed(1);
+      const duration = this.estimateDrivingTime(distance * roadFactor);
       
       // For the demo, we'll mark the first route as most safe, 
       // the second as safe, and the third as potentially risky
       const safety = index === 0 ? 'Primary' : index === 1 ? 'Secondary' : 'Emergency';
       const isSafe = index < 2;
       
-      // Generate waypoints between origin and destination
-      const waypoints = this.generateWaypoints(from, shelter, 3);
+      // Generate waypoints that follow road-like patterns
+      const waypoints = this.generateRoadLikeRoute(from, shelter);
       
       return {
         id: `route-${index + 1}`,
@@ -93,7 +96,7 @@ class MapService {
           : index === 1
             ? 'Alternative route through low-congestion roads'
             : 'Limited access route, potential risks ahead',
-        distance: `${distanceKm} km`,
+        distance: `${adjustedDistanceKm} km`,
         duration: `${duration} mins`,
         isSafe,
         coordinates: [from, ...waypoints, shelter]
@@ -117,38 +120,103 @@ class MapService {
       .slice(0, count); // Take the closest 'count' shelters
   }
 
-  private generateWaypoints(
+  // Generate more realistic road-like waypoints between two points
+  private generateRoadLikeRoute(
     start: Coordinates, 
-    end: Coordinates, 
-    count: number
+    end: Coordinates
   ): Coordinates[] {
     const waypoints: Coordinates[] = [];
     
-    // For each waypoint
-    for (let i = 1; i <= count; i++) {
-      // Calculate a position along the route with some random deviation
-      const fraction = i / (count + 1);
-      const lat = start.lat + (end.lat - start.lat) * fraction;
-      const lng = start.lng + (end.lng - start.lng) * fraction;
+    // First, decide on a general route approach (grid-like vs highway-like)
+    const isHighwayRoute = Math.random() > 0.5;
+    
+    if (isHighwayRoute) {
+      // Highway routes tend to have longer straight segments
+      // First go somewhat east/west, then north/south
+      const midpoint1: Coordinates = {
+        lat: start.lat,
+        lng: start.lng + (end.lng - start.lng) * 0.7 + (Math.random() - 0.5) * 0.003
+      };
       
-      // Add some random variation to make the route look more realistic
-      // Using smaller jitter values to keep routes more realistic
-      const latJitter = (Math.random() - 0.5) * 0.005;
-      const lngJitter = (Math.random() - 0.5) * 0.005;
+      // Add some variations to make it look like real road segments
+      waypoints.push(midpoint1);
       
-      waypoints.push({
-        lat: lat + latJitter,
-        lng: lng + lngJitter
-      });
+      // Then go north/south
+      const midpoint2: Coordinates = {
+        lat: midpoint1.lat + (end.lat - midpoint1.lat) * 0.6 + (Math.random() - 0.5) * 0.003,
+        lng: midpoint1.lng
+      };
+      
+      waypoints.push(midpoint2);
+      
+      // Add a curve toward the destination
+      const midpoint3: Coordinates = {
+        lat: midpoint2.lat + (end.lat - midpoint2.lat) * 0.7,
+        lng: midpoint2.lng + (end.lng - midpoint2.lng) * 0.7
+      };
+      
+      waypoints.push(midpoint3);
+    } else {
+      // Grid-like city streets with 90-degree turns
+      // First go north/south, then east/west
+      const midpoint1: Coordinates = {
+        lat: start.lat + (end.lat - start.lat) * 0.5 + (Math.random() - 0.5) * 0.002,
+        lng: start.lng
+      };
+      
+      waypoints.push(midpoint1);
+      
+      // Add a small jitter for intersection
+      const intersection: Coordinates = {
+        lat: midpoint1.lat + (Math.random() - 0.5) * 0.001,
+        lng: midpoint1.lng + (Math.random() - 0.5) * 0.001
+      };
+      
+      waypoints.push(intersection);
+      
+      // Then go east/west
+      const midpoint2: Coordinates = {
+        lat: intersection.lat,
+        lng: intersection.lng + (end.lng - intersection.lng) * 0.6 + (Math.random() - 0.5) * 0.002
+      };
+      
+      waypoints.push(midpoint2);
+      
+      // Add another turn
+      const midpoint3: Coordinates = {
+        lat: midpoint2.lat + (end.lat - midpoint2.lat) * 0.7,
+        lng: midpoint2.lng
+      };
+      
+      waypoints.push(midpoint3);
     }
     
-    return waypoints;
+    // Add some small random deviations to make the route look more natural
+    const enhancedWaypoints: Coordinates[] = [];
+    for (let i = 0; i < waypoints.length - 1; i++) {
+      enhancedWaypoints.push(waypoints[i]);
+      
+      // Add 1-2 points between major waypoints
+      const numExtraPoints = Math.floor(Math.random() * 2) + 1;
+      for (let j = 1; j <= numExtraPoints; j++) {
+        const ratio = j / (numExtraPoints + 1);
+        
+        enhancedWaypoints.push({
+          lat: waypoints[i].lat + (waypoints[i+1].lat - waypoints[i].lat) * ratio + (Math.random() - 0.5) * 0.0008,
+          lng: waypoints[i].lng + (waypoints[i+1].lng - waypoints[i].lng) * ratio + (Math.random() - 0.5) * 0.0008
+        });
+      }
+    }
+    
+    enhancedWaypoints.push(waypoints[waypoints.length - 1]);
+    
+    return enhancedWaypoints;
   }
 
   private estimateDrivingTime(distanceMeters: number): number {
-    // Rough estimate: assume 50 km/h average speed (in emergency conditions)
+    // Rough estimate: assume 40 km/h average speed (in emergency conditions with traffic)
     // Convert to minutes and round
-    return Math.round((distanceMeters / 1000 / 50) * 60);
+    return Math.round((distanceMeters / 1000 / 40) * 60);
   }
 
   getNearbyLocations(coordinates: Coordinates, type?: string): MapLocation[] {

@@ -1,12 +1,10 @@
-
 import { useState, useEffect, useRef } from 'react';
 import { 
-  Layers, AlertTriangle, 
-  Navigation, LocateFixed, Flame, MapPin, Hospital,
+  AlertTriangle, 
+  Navigation, LocateFixed, Flame, MapPin,
   Sun, CloudSun, Cloud, CloudRain, ChevronDown
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import 'mapbox-gl/dist/mapbox-gl.css';
 import {
@@ -21,7 +19,7 @@ import { fireDataService, type FireData } from '@/utils/fireDataService';
 import EmergencyPanel from './EmergencyPanel';
 import SafeRoutes from './SafeRoutes';
 import MapboxTokenInput from './MapboxTokenInput';
-import WeatherInfo, { generateMockWeather, type WeatherData } from './WeatherInfo';
+import { generateMockWeather, type WeatherData } from './WeatherInfo';
 
 const timeframeOptions = [
   { value: 'current', label: 'Current' },
@@ -662,15 +660,6 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
           >
             <LocateFixed className="h-5 w-5" />
             <span className="sr-only">Locate Me</span>
-          </Button>
-          
-          <Button 
-            variant="outline" 
-            size="icon" 
-            className="map-controls hover-lift bg-white/80 backdrop-blur-sm hover:bg-white"
-          >
-            <Layers className="h-5 w-5" />
-            <span className="sr-only">Layers</span>
           </Button>
           
           <Button 
