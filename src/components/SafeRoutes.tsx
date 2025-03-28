@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { 
   X, Navigation, MapPin, AlertTriangle, 
-  Clock, ArrowRight, ChevronRight, Timer, Car, 
-  MapIcon, ChevronDown, ChevronUp
+  Clock, ArrowRight, ChevronRight, ChevronDown, ChevronUp, Timer, Car, 
+  MapIcon
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -24,6 +24,7 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
   const [selectedRoute, setSelectedRoute] = useState<string | null>(null);
   const [routeDetails, setRouteDetails] = useState<boolean>(false);
   const [navigationActive, setNavigationActive] = useState(false);
+  const [navSteps, setNavSteps] = useState<any[]>([]);
   
   useEffect(() => {
     console.log("Loading routes with user location:", userLocation);
@@ -60,13 +61,38 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
     toast.success('Route selected');
   };
 
-  const handleNavigate = () => {
+  const handleNavigate = async () => {
     const route = routes.find(r => r.id === selectedRoute);
     if (route) {
       try {
-        // Draw the route on the map
-        const routePoints = generateRoutePoints(userLocation, route);
-        mapboxService.drawRoute(routePoints, route.id);
+        // Find the destination coordinates (last point in the route)
+        const destination = route.coordinates[route.coordinates.length - 1];
+        
+        // Use the Mapbox Directions API to get real road routing
+        toast.info('Getting real-time directions...', { duration: 2000 });
+        
+        const result = await mapboxService.drawRouteWithDirections({
+          routeId: route.id,
+          start: userLocation,
+          end: destination,
+          profile: 'driving'
+        });
+        
+        if (!result) {
+          throw new Error('Could not get directions');
+        }
+        
+        // Get the directions data for turn-by-turn instructions
+        const directionsData = await mapboxService.getDirections({
+          routeId: route.id,
+          start: userLocation,
+          end: destination,
+          profile: 'driving'
+        });
+        
+        if (directionsData.success) {
+          setNavSteps(directionsData.steps);
+        }
         
         // Set navigation state to active
         setNavigationActive(true);
@@ -85,17 +111,36 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
         mapboxService.setZoom(15);
         
         // Add a direction arrow for the first step
-        const firstPoint = routePoints[1] || { lat: userLocation.lat + 0.01, lng: userLocation.lng };
-        mapboxService.addDirectionArrow(userLocation, firstPoint, 'navigation-arrow');
+        if (directionsData.routeCoordinates.length > 1) {
+          const firstPoint = directionsData.routeCoordinates[1];
+          mapboxService.addDirectionArrow(userLocation, firstPoint, 'navigation-arrow');
+        }
         
         // Simulate arrival notifications
-        setTimeout(() => {
-          toast.info('Turn right in 200 meters', { duration: 3000 });
-        }, 4000);
-        
-        setTimeout(() => {
-          toast.info('Continue straight for 1.2 km', { duration: 3000 });
-        }, 8000);
+        if (directionsData.steps && directionsData.steps.length > 0) {
+          // Use the actual first instruction
+          const firstStep = directionsData.steps[0];
+          setTimeout(() => {
+            toast.info(firstStep.maneuver.instruction || 'Follow the route', { duration: 3000 });
+          }, 4000);
+          
+          // Use another instruction if available
+          if (directionsData.steps.length > 1) {
+            const secondStep = directionsData.steps[1];
+            setTimeout(() => {
+              toast.info(secondStep.maneuver.instruction || 'Continue on the route', { duration: 3000 });
+            }, 8000);
+          }
+        } else {
+          // Fallback to generic instructions
+          setTimeout(() => {
+            toast.info('Turn right in 200 meters', { duration: 3000 });
+          }, 4000);
+          
+          setTimeout(() => {
+            toast.info('Continue straight for 1.2 km', { duration: 3000 });
+          }, 8000);
+        }
         
         setTimeout(() => {
           toast.success('You are on the safest path', { 
@@ -108,32 +153,6 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
         toast.error('Failed to start navigation');
       }
     }
-  };
-
-  const generateRoutePoints = (start: Coordinates, route: RouteType): Coordinates[] => {
-    const points: Coordinates[] = [start];
-    
-    // Calculate a destination point based on route distance
-    const distanceKm = parseFloat(route.distance.replace('km', '').trim()) || 5;
-    const angle = Math.random() * Math.PI * 2;
-    
-    // Create several waypoints along the route
-    const numPoints = 6;
-    for (let i = 1; i <= numPoints; i++) {
-      const ratio = i / numPoints;
-      const distance = distanceKm * ratio;
-      const jitter = (Math.random() - 0.5) * 0.005; // Add some randomness to the path
-      
-      const latChange = (distance / 111) * Math.cos(angle) + jitter;
-      const lngChange = (distance / (111 * Math.cos(start.lat * Math.PI / 180))) * Math.sin(angle) + jitter;
-      
-      points.push({
-        lat: start.lat + latChange,
-        lng: start.lng + lngChange
-      });
-    }
-    
-    return points;
   };
 
   const getSelectedRoute = () => {

@@ -64,8 +64,8 @@ class MapService {
   }
 
   getAvailableRoutes(from: Coordinates, avoidAreas?: Coordinates[][]): Route[] {
-    // In a real implementation, this would call the Google Maps Directions API
-    // with actual routing calculations that avoid the fire areas
+    // In a real implementation, this would call a routing API
+    // to get actual road-based routes that avoid fire areas
     console.log('Getting routes from', from, 'avoiding', avoidAreas);
     
     // Find the three closest shelters for this location
@@ -85,9 +85,8 @@ class MapService {
       const safety = index === 0 ? 'Primary' : index === 1 ? 'Secondary' : 'Emergency';
       const isSafe = index < 2;
       
-      // Generate waypoints that follow road-like patterns
-      const waypoints = this.generateRoadLikeRoute(from, shelter);
-      
+      // For route generation, we'll now only include start and end points
+      // The actual route waypoints will be provided by the Mapbox Directions API
       return {
         id: `route-${index + 1}`,
         name: `${safety} Evacuation Route ${String.fromCharCode(65 + index)}`,
@@ -99,7 +98,7 @@ class MapService {
         distance: `${adjustedDistanceKm} km`,
         duration: `${duration} mins`,
         isSafe,
-        coordinates: [from, ...waypoints, shelter]
+        coordinates: [from, shelter]
       };
     });
     

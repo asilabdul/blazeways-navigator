@@ -1,4 +1,3 @@
-
 import mapboxgl from 'mapbox-gl';
 import { toast } from "sonner";
 
@@ -35,6 +34,14 @@ export type POI = {
   coordinates: Coordinates;
   category: string;
   properties?: Record<string, any>;
+};
+
+export type RouteOptions = {
+  routeId: string;
+  start: Coordinates;
+  end: Coordinates;
+  waypoints?: Coordinates[];
+  profile?: 'driving' | 'walking' | 'cycling';
 };
 
 class MapboxService {
@@ -689,6 +696,116 @@ class MapboxService {
       } catch (error) {
         console.error('Failed to add arrow image:', error);
       }
+    }
+  }
+
+  /**
+   * Get directions using the Mapbox Directions API
+   */
+  async getDirections(options: RouteOptions): Promise<{
+    routeCoordinates: Coordinates[];
+    distance: number;
+    duration: number;
+    steps: any[];
+    success: boolean;
+  }> {
+    if (!mapboxgl.accessToken) {
+      console.error('No Mapbox token available');
+      toast.error('Mapbox token is required for directions');
+      return {
+        routeCoordinates: [],
+        distance: 0,
+        duration: 0,
+        steps: [],
+        success: false
+      };
+    }
+
+    const { start, end, waypoints = [], profile = 'driving' } = options;
+
+    try {
+      // Format coordinates for the API request
+      let coordinatesString = `${start.lng},${start.lat}`;
+      
+      // Add any waypoints
+      waypoints.forEach(waypoint => {
+        coordinatesString += `;${waypoint.lng},${waypoint.lat}`;
+      });
+      
+      // Add destination
+      coordinatesString += `;${end.lng},${end.lat}`;
+
+      // Build the Directions API URL
+      const url = `https://api.mapbox.com/directions/v5/mapbox/${profile}/${coordinatesString}?alternatives=false&geometries=geojson&steps=true&access_token=${mapboxgl.accessToken}`;
+      
+      console.log('Requesting directions from Mapbox API');
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to fetch directions');
+      }
+
+      if (!data.routes || data.routes.length === 0) {
+        throw new Error('No route found');
+      }
+
+      const route = data.routes[0];
+      const routeCoordinates = route.geometry.coordinates.map((coord: [number, number]) => ({
+        lng: coord[0],
+        lat: coord[1]
+      }));
+
+      console.log('Directions received', {
+        distance: route.distance,
+        duration: route.duration,
+        steps: route.legs[0].steps.length
+      });
+
+      return {
+        routeCoordinates,
+        distance: route.distance,
+        duration: route.duration,
+        steps: route.legs.flatMap((leg: any) => leg.steps),
+        success: true
+      };
+    } catch (error) {
+      console.error('Error fetching directions:', error);
+      toast.error('Failed to get directions');
+      return {
+        routeCoordinates: [],
+        distance: 0,
+        duration: 0,
+        steps: [],
+        success: false
+      };
+    }
+  }
+
+  /**
+   * Draw a route on the map using real directions from the Mapbox API
+   */
+  async drawRouteWithDirections(options: RouteOptions): Promise<boolean> {
+    if (!this.map || !this.isInitialized) {
+      console.error('Map not initialized');
+      return false;
+    }
+
+    try {
+      // Get directions from Mapbox API
+      const { routeCoordinates, success } = await this.getDirections(options);
+      
+      if (!success || routeCoordinates.length === 0) {
+        console.error('No valid route data received');
+        return false;
+      }
+
+      // Draw the route on the map
+      this.drawRoute(routeCoordinates, options.routeId);
+      return true;
+    } catch (error) {
+      console.error('Error drawing route with directions:', error);
+      return false;
     }
   }
 }
