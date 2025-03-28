@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Flame, AlertOctagon, MapPin, Menu, X } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -71,12 +72,6 @@ const Header = () => {
             <AlertOctagon className="w-4 h-4" />
             <span>Alerts</span>
           </a>
-          <Button 
-            variant="default" 
-            className="bg-fire hover:bg-fire-dark text-white transition-all duration-300"
-          >
-            Emergency Evacuation
-          </Button>
         </nav>
         
         {/* Mobile Menu Button */}
@@ -134,14 +129,6 @@ const Header = () => {
               <AlertOctagon className="w-5 h-5" />
               <span>Alerts</span>
             </a>
-            <Button 
-              variant="default" 
-              size="lg"
-              className="mt-4 bg-fire hover:bg-fire-dark text-white transition-all duration-300 w-64"
-              onClick={toggleMenu}
-            >
-              Emergency Evacuation
-            </Button>
           </nav>
         </div>
       </div>
