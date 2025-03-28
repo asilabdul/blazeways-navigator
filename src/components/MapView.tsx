@@ -142,6 +142,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
             id: 'user-location',
             type: 'user',
             coordinates: userLocation,
+            size: 36, // Slightly larger for user location
             popup: {
               title: `${username}'s Location`,
               content: 'You are here'
@@ -196,6 +197,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         type: 'hospital',
         coordinates: hospital.coordinates,
         color: '#0074d9',
+        size: 32, // Appropriate size for visibility
         popup: {
           title: hospital.name,
           content: `Distance: ${hospital.properties?.distanceKm.toFixed(1)}km`
@@ -224,6 +226,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
           type: 'hospital',
           coordinates: poi.coordinates,
           color: '#0074d9',
+          size: 32, // Appropriate size for visibility
           popup: {
             title: poi.name,
             content: `${poi.properties?.fullName || ''}<br>Distance: ${poi.properties?.distanceKm.toFixed(1)}km`
@@ -244,6 +247,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         type: 'hospital' as const,
         coordinates: h.coordinates,
         color: '#0074d9',
+        size: 32, // Appropriate size for visibility
         popup: {
           title: h.name,
           content: `Distance: ${h.properties?.distanceKm.toFixed(1)}km`
@@ -412,6 +416,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         id: `shelter-${i}`,
         type: 'shelter',
         coordinates: shelterLocation,
+        size: 34, // Appropriate size for visibility
         popup: {
           title: getShelterName(),
           content: 'Emergency shelter with food, water, and medical supplies'
@@ -437,6 +442,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
         type: 'custom',
         coordinates: safeZoneLocation,
         color: '#2ecc40',
+        size: 30, // Appropriate size for visibility
         popup: {
           title: 'Safe Zone',
           content: 'Area designated as safe from fire spread'
@@ -475,6 +481,7 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
           id: `fire-${index}`,
           type: 'fire',
           coordinates: fire.coordinates,
+          size: 40, // Larger size for fire markers
           popup: {
             title: `${fire.name} (${fire.severity})`,
             content: `Size: ${fire.size.toFixed(1)}km² | Status: ${fire.status} | Spreading at ${fire.spreadRate}m/hr`
@@ -753,52 +760,14 @@ const MapView = ({ initialUserLocation, username = 'User' }: MapViewProps) => {
           </h3>
           <div className="space-y-2 text-xs">
             <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-full bg-red-600"></div>
+              <div className="w-4 h-4 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#ff4136" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2c.46 0 .9.18 1.24.5 3.2 2.83 5.76 7.92 5.76 11.5 0 4.42-3.58 8-8 8s-8-3.58-8-8c0-3.58 2.56-8.67 5.76-11.5A1.74 1.74 0 0 1 12 2Z"/>
+                </svg>
+              </div>
               <span>Active Fire</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-full bg-orange-500"></div>
-              <span>Spreading Area</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-full bg-yellow-400/70"></div>
-              <span>Affected Zone</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-full bg-green-500"></div>
-              <span>Evacuation Centers</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-full bg-blue-500"></div>
-              <span>Hospitals ({hospitals.length})</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-full bg-purple-500"></div>
-              <span>Your Location</span>
-            </div>
-            {isLoadingPOIs && (
-              <div className="flex items-center gap-2 text-muted-foreground italic">
-                <div className="w-4 h-4 flex items-center justify-center">
-                  <div className="animate-spin w-3 h-3 border-2 border-current border-t-transparent rounded-full"></div>
-                </div>
-                <span>Loading medical locations...</span>
-              </div>
-            )}
-            
-            {currentWeather && (
-              <div className="flex items-center gap-2 pt-1 border-t border-gray-200">
-                {currentWeather.condition === 'sunny' && <Sun className="h-3 w-3 text-amber-500" />}
-                {currentWeather.condition === 'partly-cloudy' && <CloudSun className="h-3 w-3 text-blue-400" />}
-                {currentWeather.condition === 'cloudy' && <Cloud className="h-3 w-3 text-gray-400" />}
-                {currentWeather.condition === 'rainy' && <CloudRain className="h-3 w-3 text-blue-500" />}
-                <span>Weather Conditions</span>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-export default MapView;
+              <div className="w-4 h-4 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#2ecc40" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 20h8a4 4 0 0 1 4-4 4 4 0 0 1 4 4

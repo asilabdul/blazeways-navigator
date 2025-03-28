@@ -1,3 +1,4 @@
+
 import mapboxgl from 'mapbox-gl';
 import { toast } from "sonner";
 
@@ -164,14 +165,14 @@ class MapboxService {
     const element = document.createElement('div');
     element.className = `marker marker-${marker.type}`;
     
+    // Create SVG icon based on marker type
+    const svgIcon = this.createMarkerSVG(marker.type, marker.color || this.getMarkerColor(marker.type));
+    element.innerHTML = svgIcon;
+    
     // Set marker style
-    element.style.width = `${marker.size || 20}px`;
-    element.style.height = `${marker.size || 20}px`;
-    element.style.borderRadius = '50%';
-    element.style.backgroundColor = marker.color || this.getMarkerColor(marker.type);
-    element.style.border = '2px solid white';
-    element.style.boxShadow = '0 0 5px rgba(0, 0, 0, 0.3)';
-
+    element.style.width = `${marker.size || 30}px`;
+    element.style.height = `${marker.size || 30}px`;
+    
     // Create and add the marker
     const mapboxMarker = new mapboxgl.Marker(element)
       .setLngLat([marker.coordinates.lng, marker.coordinates.lat]);
@@ -186,6 +187,54 @@ class MapboxService {
     
     mapboxMarker.addTo(this.map);
     this.markers[marker.id] = mapboxMarker;
+  }
+
+  /**
+   * Create SVG icon based on marker type
+   */
+  private createMarkerSVG(type: MapMarker['type'], color: string): string {
+    const size = 24;
+    
+    switch (type) {
+      case 'fire':
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2c.46 0 .9.18 1.24.5 3.2 2.83 5.76 7.92 5.76 11.5 0 4.42-3.58 8-8 8s-8-3.58-8-8c0-3.58 2.56-8.67 5.76-11.5A1.74 1.74 0 0 1 12 2Z"/>
+          <path d="M8 14c0 2.24 2 4 4 4s4-1.76 4-4c0-1.4-1-3.4-2.64-5.24C12.5 7.57 12 7 12 7s-.5.57-1.36 1.76C9 10.6 8 12.6 8 14Z"/>
+        </svg>`;
+      
+      case 'hospital':
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-3"/>
+          <path d="M7 7h10v14H7z"/>
+          <path d="M12 7v14"/>
+          <path d="M7 12h10"/>
+        </svg>`;
+      
+      case 'shelter':
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 20h8a4 4 0 0 1 4-4 4 4 0 0 1 4 4h4"></path>
+          <circle cx="8" cy="9" r="2"></circle>
+          <circle cx="16" cy="9" r="2"></circle>
+          <path d="M12 3C7.58 3 4 5.13 4 7.5c0 1.4.56 2.64 1.67 3.6L12 17l6.33-5.9c1.11-.96 1.67-2.2 1.67-3.6C20 5.13 16.42 3 12 3z"></path>
+        </svg>`;
+      
+      case 'user':
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 10c0 4.4-8 12-8 12s-8-7.6-8-12a8 8 0 0 1 16 0Z"/>
+          <circle cx="12" cy="10" r="3"/>
+        </svg>`;
+      
+      case 'custom':
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>`;
+      
+      default:
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+        </svg>`;
+    }
   }
 
   /**
