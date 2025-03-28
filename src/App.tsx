@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import StartPage from "./pages/StartPage";
+import NavigationPage from "./pages/NavigationPage";
 import { mapboxService } from './utils/mapboxService';
 
 // Add custom colors to CSS variables
@@ -53,6 +54,7 @@ const App = () => {
           <Routes>
             <Route path="/" element={isUserConfigured ? <Index /> : <Navigate to="/start" />} />
             <Route path="/start" element={<StartPage />} />
+            <Route path="/navigation" element={<NavigationPage />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

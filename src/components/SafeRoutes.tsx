@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useNavigation } from '@/hooks/use-navigation';
 import { 
   X, Navigation, MapPin, AlertTriangle, 
   Clock, ArrowRight, ChevronRight, ChevronDown, ChevronUp, Timer, Car, 
@@ -19,12 +21,12 @@ type SafeRoutesProps = {
 };
 
 const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
+  const navigate = useNavigate();
+  const navigationStore = useNavigation();
   const [routes, setRoutes] = useState<RouteType[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedRoute, setSelectedRoute] = useState<string | null>(null);
   const [routeDetails, setRouteDetails] = useState<boolean>(false);
-  const [navigationActive, setNavigationActive] = useState(false);
-  const [navSteps, setNavSteps] = useState<any[]>([]);
   
   useEffect(() => {
     console.log("Loading routes with user location:", userLocation);
@@ -90,64 +92,34 @@ const SafeRoutes = ({ userLocation, onClose }: SafeRoutesProps) => {
           profile: 'driving'
         });
         
-        if (directionsData.success) {
-          setNavSteps(directionsData.steps);
+        if (!directionsData.success) {
+          throw new Error('Failed to get turn-by-turn directions');
         }
         
-        // Set navigation state to active
-        setNavigationActive(true);
-        
-        // Display navigation details
-        toast.success('Navigation started', {
-          description: `Following ${route.name}`,
-          duration: 5000,
+        // Start navigation in the navigation store
+        navigationStore.startNavigation({
+          routeId: route.id,
+          routeName: route.name,
+          routeDescription: route.description,
+          destination: destination,
+          currentLocation: userLocation,
+          totalDistance: route.distance,
+          totalDuration: route.duration,
+          steps: directionsData.steps.map(step => ({
+            instruction: step.maneuver?.instruction || '',
+            distance: step.distance ? `${(step.distance / 1000).toFixed(1)} km` : '',
+            duration: step.duration ? `${Math.round(step.duration / 60)} mins` : '',
+            maneuver: step.maneuver
+          })),
+          routeCoordinates: directionsData.routeCoordinates
         });
         
         // Close the SafeRoutes panel
         onClose();
         
-        // Center map on user location
-        mapboxService.setCenter(userLocation);
-        mapboxService.setZoom(15);
+        // Navigate to the navigation page
+        navigate('/navigation');
         
-        // Add a direction arrow for the first step
-        if (directionsData.routeCoordinates.length > 1) {
-          const firstPoint = directionsData.routeCoordinates[1];
-          mapboxService.addDirectionArrow(userLocation, firstPoint, 'navigation-arrow');
-        }
-        
-        // Simulate arrival notifications
-        if (directionsData.steps && directionsData.steps.length > 0) {
-          // Use the actual first instruction
-          const firstStep = directionsData.steps[0];
-          setTimeout(() => {
-            toast.info(firstStep.maneuver.instruction || 'Follow the route', { duration: 3000 });
-          }, 4000);
-          
-          // Use another instruction if available
-          if (directionsData.steps.length > 1) {
-            const secondStep = directionsData.steps[1];
-            setTimeout(() => {
-              toast.info(secondStep.maneuver.instruction || 'Continue on the route', { duration: 3000 });
-            }, 8000);
-          }
-        } else {
-          // Fallback to generic instructions
-          setTimeout(() => {
-            toast.info('Turn right in 200 meters', { duration: 3000 });
-          }, 4000);
-          
-          setTimeout(() => {
-            toast.info('Continue straight for 1.2 km', { duration: 3000 });
-          }, 8000);
-        }
-        
-        setTimeout(() => {
-          toast.success('You are on the safest path', { 
-            description: 'Continue following the highlighted route',
-            duration: 5000
-          });
-        }, 12000);
       } catch (error) {
         console.error('Error starting navigation:', error);
         toast.error('Failed to start navigation');
