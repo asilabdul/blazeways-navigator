@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react';
 import { mapboxService } from '@/utils/mapboxService';
 import { useNavigation } from '@/hooks/use-navigation';
@@ -14,10 +13,11 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
   const [mapLoaded, setMapLoaded] = useState(false);
   const locationUpdateIntervalRef = useRef<number | null>(null);
   const routeProgressRef = useRef<number>(0);
+  const mapInstanceRef = useRef<any>(null);
   
   useEffect(() => {
-    // Initialize map
-    if (mapContainerRef.current && navigation.currentLocation) {
+    // Initialize map only once when component mounts
+    if (mapContainerRef.current && navigation.currentLocation && !mapInstanceRef.current) {
       initializeNavigationMap();
     }
     
@@ -27,7 +27,20 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
       }
       mapboxService.cleanup();
     };
-  }, [navigation.currentLocation]);
+  }, []);
+
+  // Separate effect for handling route updates without reinitializing the map
+  useEffect(() => {
+    if (mapLoaded && navigation.routeCoordinates.length > 0 && navigation.activeRouteId) {
+      // Draw route without reinitializing the map
+      mapboxService.drawRoute(navigation.routeCoordinates, navigation.activeRouteId);
+      
+      // Start location updates only if they aren't already running
+      if (!locationUpdateIntervalRef.current) {
+        startLocationUpdates();
+      }
+    }
+  }, [mapLoaded, navigation.routeCoordinates, navigation.activeRouteId]);
 
   const initializeNavigationMap = async () => {
     if (!mapContainerRef.current || !navigation.currentLocation) return;
@@ -42,6 +55,7 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
       });
       
       if (success) {
+        mapInstanceRef.current = mapboxService.getMap();
         setMapLoaded(true);
         
         // Add user marker with custom navigation-style marker
@@ -52,14 +66,6 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
           size: 30,
           color: '#3b82f6' // Blue for user
         });
-        
-        // Draw initial route
-        if (navigation.routeCoordinates.length > 0 && navigation.activeRouteId) {
-          mapboxService.drawRoute(navigation.routeCoordinates, navigation.activeRouteId);
-        }
-        
-        // Start location update simulation
-        startLocationUpdates();
       }
     } catch (error) {
       console.error('Error initializing navigation map:', error);
@@ -74,12 +80,16 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
     
     if (!navigation.routeCoordinates.length) return;
     
+    // Reset progress counter when starting a new navigation
+    routeProgressRef.current = 0;
+    
     // Simulate user movement along the route
     locationUpdateIntervalRef.current = window.setInterval(() => {
       if (routeProgressRef.current >= navigation.routeCoordinates.length - 1) {
         // End of route
         if (locationUpdateIntervalRef.current) {
           clearInterval(locationUpdateIntervalRef.current);
+          locationUpdateIntervalRef.current = null;
           toast.success('You have reached your destination!');
           setTimeout(() => navigation.endNavigation(), 2000);
         }
@@ -105,9 +115,10 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
         // Update user's position
         navigation.updateLocation(currentPoint);
         
-        // Update the map view to follow user
+        // Update the map view to follow user without recreating the map
         const map = mapboxService.getMap();
         if (map) {
+          // Use smoother transitions
           map.easeTo({
             center: [currentPoint.lng, currentPoint.lat],
             bearing: bearing,
@@ -124,7 +135,9 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
             color: '#3b82f6'
           });
           
-          // Add direction arrow
+          // Add direction arrow with a different ID to prevent conflicts
+          const arrowId = `direction-arrow-${currentIndex}`;
+          mapboxService.removeLayer('current-direction-arrow');
           mapboxService.addDirectionArrow(currentPoint, nextPoint, 'current-direction-arrow');
         }
         
