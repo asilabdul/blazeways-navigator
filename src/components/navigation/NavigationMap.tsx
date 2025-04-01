@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react';
 import { mapboxService } from '@/utils/mapboxService';
 import { useNavigation } from '@/hooks/use-navigation';
@@ -11,8 +12,6 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
   const navigation = useNavigation();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
-  const locationUpdateIntervalRef = useRef<number | null>(null);
-  const routeProgressRef = useRef<number>(0);
   const mapInstanceRef = useRef<any>(null);
   
   useEffect(() => {
@@ -22,9 +21,6 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
     }
     
     return () => {
-      if (locationUpdateIntervalRef.current) {
-        clearInterval(locationUpdateIntervalRef.current);
-      }
       mapboxService.cleanup();
     };
   }, []);
@@ -34,13 +30,15 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
     if (mapLoaded && navigation.routeCoordinates.length > 0 && navigation.activeRouteId) {
       // Draw route without reinitializing the map
       mapboxService.drawRoute(navigation.routeCoordinates, navigation.activeRouteId);
-      
-      // Start location updates only if they aren't already running
-      if (!locationUpdateIntervalRef.current) {
-        startLocationUpdates();
-      }
     }
   }, [mapLoaded, navigation.routeCoordinates, navigation.activeRouteId]);
+
+  // Effect to update map when user's location changes
+  useEffect(() => {
+    if (mapLoaded && navigation.currentLocation && mapInstanceRef.current) {
+      updateMapWithCurrentLocation();
+    }
+  }, [mapLoaded, navigation.currentLocation]);
 
   const initializeNavigationMap = async () => {
     if (!mapContainerRef.current || !navigation.currentLocation) return;
@@ -73,83 +71,90 @@ export const NavigationMap = ({ onExitNav }: NavigationMapProps) => {
     }
   };
   
-  const startLocationUpdates = () => {
-    if (locationUpdateIntervalRef.current) {
-      clearInterval(locationUpdateIntervalRef.current);
+  const updateMapWithCurrentLocation = () => {
+    if (!navigation.currentLocation || !mapLoaded) return;
+    
+    const currentPoint = navigation.currentLocation;
+    
+    // Find the next point in the route to calculate bearing
+    const currentIndex = findClosestRoutePointIndex(currentPoint);
+    const nextIndex = Math.min(currentIndex + 1, navigation.routeCoordinates.length - 1);
+    
+    if (currentIndex >= navigation.routeCoordinates.length - 1) {
+      // User has reached destination
+      toast.success('You have reached your destination!');
+      setTimeout(() => navigation.endNavigation(), 2000);
+      return;
     }
     
-    if (!navigation.routeCoordinates.length) return;
+    const nextPoint = navigation.routeCoordinates[nextIndex];
     
-    // Reset progress counter when starting a new navigation
-    routeProgressRef.current = 0;
-    
-    // Simulate user movement along the route
-    locationUpdateIntervalRef.current = window.setInterval(() => {
-      if (routeProgressRef.current >= navigation.routeCoordinates.length - 1) {
-        // End of route
-        if (locationUpdateIntervalRef.current) {
-          clearInterval(locationUpdateIntervalRef.current);
-          locationUpdateIntervalRef.current = null;
-          toast.success('You have reached your destination!');
-          setTimeout(() => navigation.endNavigation(), 2000);
-        }
-        return;
+    if (nextPoint) {
+      // Calculate bearing between current and next point for map orientation
+      const bearing = calculateBearing(currentPoint, nextPoint);
+      
+      // Update the map view to follow user without recreating the map
+      const map = mapboxService.getMap();
+      if (map) {
+        // Use smoother transitions
+        map.easeTo({
+          center: [currentPoint.lng, currentPoint.lat],
+          bearing: bearing,
+          duration: 1000,
+          easing: (t) => t
+        });
+        
+        // Update user marker
+        mapboxService.addMarker({
+          id: 'navigation-user-position',
+          type: 'user',
+          coordinates: currentPoint,
+          size: 30,
+          color: '#3b82f6'
+        });
+        
+        // Add direction arrow
+        mapboxService.removeLayer('current-direction-arrow');
+        mapboxService.addDirectionArrow(currentPoint, nextPoint, 'current-direction-arrow');
       }
       
-      const currentIndex = Math.min(
-        Math.floor(routeProgressRef.current), 
-        navigation.routeCoordinates.length - 1
-      );
-      const nextIndex = Math.min(
-        currentIndex + 1, 
-        navigation.routeCoordinates.length - 1
-      );
-      
-      const currentPoint = navigation.routeCoordinates[currentIndex];
-      const nextPoint = navigation.routeCoordinates[nextIndex];
-      
-      if (currentPoint && nextPoint) {
-        // Calculate bearing between current and next point for map orientation
-        const bearing = calculateBearing(currentPoint, nextPoint);
-        
-        // Update user's position
-        navigation.updateLocation(currentPoint);
-        
-        // Update the map view to follow user without recreating the map
-        const map = mapboxService.getMap();
-        if (map) {
-          // Use smoother transitions
-          map.easeTo({
-            center: [currentPoint.lng, currentPoint.lat],
-            bearing: bearing,
-            duration: 1000,
-            easing: (t) => t
-          });
-          
-          // Update user marker
-          mapboxService.addMarker({
-            id: 'navigation-user-position',
-            type: 'user',
-            coordinates: currentPoint,
-            size: 30,
-            color: '#3b82f6'
-          });
-          
-          // Add direction arrow with a different ID to prevent conflicts
-          const arrowId = `direction-arrow-${currentIndex}`;
-          mapboxService.removeLayer('current-direction-arrow');
-          mapboxService.addDirectionArrow(currentPoint, nextPoint, 'current-direction-arrow');
-        }
-        
-        // Update the step if we've passed a step point
-        if (currentIndex > 0 && currentIndex % 5 === 0) {
-          navigation.updateNextStep(currentIndex);
-        }
+      // Update the step if we've passed a step point
+      if (currentIndex > 0 && currentIndex % 5 === 0) {
+        navigation.updateNextStep(currentIndex);
       }
-      
-      // Increment progress counter (slower than real-time for demo purposes)
-      routeProgressRef.current += 0.2;
-    }, 1000);
+    }
+  };
+  
+  const findClosestRoutePointIndex = (userLocation: { lat: number, lng: number }): number => {
+    if (!navigation.routeCoordinates.length) return 0;
+    
+    let closestIndex = 0;
+    let minDistance = Number.MAX_VALUE;
+    
+    navigation.routeCoordinates.forEach((point, index) => {
+      const distance = calculateDistance(userLocation, point);
+      if (distance < minDistance) {
+        minDistance = distance;
+        closestIndex = index;
+      }
+    });
+    
+    return closestIndex;
+  };
+  
+  const calculateDistance = (point1: { lat: number, lng: number }, point2: { lat: number, lng: number }): number => {
+    const R = 6371e3; // Earth's radius in meters
+    const φ1 = point1.lat * Math.PI / 180;
+    const φ2 = point2.lat * Math.PI / 180;
+    const Δφ = (point2.lat - point1.lat) * Math.PI / 180;
+    const Δλ = (point2.lng - point1.lng) * Math.PI / 180;
+    
+    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+              Math.cos(φ1) * Math.cos(φ2) *
+              Math.sin(Δλ/2) * Math.sin(Δλ/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    
+    return R * c; // in meters
   };
   
   const calculateBearing = (start: { lat: number, lng: number }, end: { lat: number, lng: number }): number => {
